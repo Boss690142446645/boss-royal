@@ -46,7 +46,7 @@
             padding: 0;
             font-family: 'Montserrat', sans-serif;
             -webkit-tap-highlight-color: transparent;
-            transition: background-color 0.05s ease, color 0.05s ease, border-color 0.05s ease, transform 0.06s ease, box-shadow 0.06s ease;
+            transition: background-color 0.02s linear, color 0.02s linear, border-color 0.02s linear, transform 0.03s linear, box-shadow 0.03s linear;
         }
 
         body {
@@ -359,7 +359,7 @@
             flex: 1;
         }
 
-        .view-section { display: none; animation: fadeSlide 0.1s ease-out; }
+        .view-section { display: none; animation: fadeSlide 0.04s ease-out; }
         .view-section.active { display: block; }
 
         @keyframes fadeSlide {
@@ -513,7 +513,7 @@
             width: 112px;
             height: 112px;
             filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
-            transition: background-color 0.05s ease, color 0.05s ease, border-color 0.05s ease, transform 0.06s ease, box-shadow 0.06s ease;
+            transition: background-color 0.02s linear, color 0.02s linear, border-color 0.02s linear, transform 0.03s linear, box-shadow 0.03s linear;
         }
 
         .game-card:hover .game-thumb svg { transform: scale(1.08) rotate(-2deg); }
@@ -698,7 +698,7 @@
             font-weight: 900;
             font-size: 1rem;
             box-shadow: 0 10px 24px rgba(0,0,0,0.48);
-            animation: cardPop 0.12s ease-out;
+            animation: cardPop 0.05s ease-out;
         }
 
         .playing-card.red { color: #dc2626; }
@@ -1953,7 +1953,7 @@
                     <div>
                         <div style="font-weight: 900; font-size: 0.92rem; color: var(--text-main);">Служба поддержки BOSS ROYAL</div>
                         <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">
-                            Пополнения, звёзды (115⭐ = 100 BSK), выводы и вопросы по аккаунту — отвечаем в Telegram 24/7.
+                            Пополнения, звёзды (115⭐ = 100 BSK), выводы и вопросы по аккаунту — поддержка работает 24/7.
                         </div>
                     </div>
                 </div>
@@ -1973,7 +1973,7 @@
                 <button class="modal-close" onclick="closeModal('orders-modal')">&times;</button>
             </div>
             <div style="font-size: 0.76rem; color: var(--text-muted); margin-bottom: 12px;">
-                Статусы синхронизируются автоматически при подтверждении в боте.
+                Статусы обновляются автоматически после проверки заявки.
             </div>
             <div id="my-orders-list" class="orders-list-box"></div>
         </div>
@@ -2050,7 +2050,7 @@
             <div class="dev-notice" id="deposit-dev-box">
                 <h4 id="deposit-dev-title">ℹ️ Статус пополнения</h4>
                 <p id="deposit-dev-text">
-                    После отправки заявки уведомление сразу придёт администратору в Telegram. Как только он нажмёт «Пополнить» в боте, BSK автоматически зачислятся на ваш баланс!
+                    После отправки заявки платёж поступает на проверку администратору. После подтверждения BSK зачислятся на ваш баланс!
                 </p>
             </div>
         </div>
@@ -3167,7 +3167,7 @@
         const reqId = 'D' + Date.now().toString(36).toUpperCase();
         const playerInfo = getCurrentPlayerIdentity();
         btn.disabled = true;
-        btn.textContent = '⏳ Отправка заявки в Telegram...';
+        btn.textContent = '⏳ Отправка заявки...';
 
         try {
             await apiPost('/api/orders/deposit', {
@@ -3192,7 +3192,7 @@
 
             box.style.borderStyle = 'solid';
             title.textContent = `⏳ Заявка #${reqId} отправлена!`;
-            txt.innerHTML = `Сервер передал заявку администратору в Telegram (<strong>${escapeHtml(payDesc)}</strong>).`;
+            txt.innerHTML = `Заявка отправлена на проверку (<strong>${escapeHtml(payDesc)}</strong>). Как только платёж будет подтверждён, BSK зачислятся на баланс.`;
         } catch (err) {
             box.style.borderStyle = 'solid';
             title.textContent = '⚠️ Ошибка отправки заявки';
@@ -3307,7 +3307,7 @@
             savePendingOrders(orders);
 
             title.textContent = `⏳ Заявка на вывод #${reqId} создана!`;
-            txt.innerHTML = `Списано <strong>${amt} BSK</strong>. Заявка отправлена администратору.`;
+            txt.innerHTML = `Списано <strong>${amt} BSK</strong>. Заявка отправлена на обработку.`;
         } catch (err) {
             title.textContent = '⚠️ Не удалось оформить вывод';
             txt.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
@@ -3585,7 +3585,7 @@
                 roulSpinning = false;
                 syncFromBackend();
             }
-        }, 35);
+        }, 20);
     }
 
     // --- 3. BOSS MINES ---
@@ -3655,7 +3655,11 @@
         if (!minesActive || minesBusy) return;
         minesBusy = true;
         const targetTile = (idx !== null && idx !== undefined) ? document.getElementById('mt-' + idx) : null;
-        if (targetTile) targetTile.style.opacity = '0.72';
+        if (targetTile) {
+            targetTile.style.transform = 'scale(0.95)';
+            targetTile.style.borderColor = 'var(--accent)';
+            targetTile.textContent = '•';
+        }
         try {
             const resp = await apiPost('/api/games/mines/open', { index: idx, playerId: getCurrentPlayerIdentity() });
             if (typeof resp.balance === 'number') state.balance = resp.balance;
@@ -3665,7 +3669,7 @@
 
             if (resp.boom) {
                 playLoseSound();
-                if (tile) { tile.className = 'mine-tile boom'; tile.textContent = '💣'; }
+                if (tile) { tile.style.transform = ''; tile.className = 'mine-tile boom'; tile.textContent = '💣'; }
                 minesActive = false;
                 const mineList = resp.mines || [];
                 document.querySelectorAll('.mine-tile').forEach((t, i) => {
@@ -3683,14 +3687,14 @@
             playTone(680 + openedSet.size * 35, 0.06, 'sine', 0.08);
             openedSet.add(hitIdx);
             minesMult = Number(resp.mult || minesMult);
-            if (tile) { tile.className = 'mine-tile safe'; tile.textContent = '💎'; tile.disabled = true; }
+            if (tile) { tile.style.transform = ''; tile.className = 'mine-tile safe'; tile.textContent = '💎'; tile.disabled = true; }
             document.getElementById('mines-mult').textContent = minesMult.toFixed(2) + 'x';
             const cashBtn = document.getElementById('mines-cashout-btn');
             cashBtn.disabled = false;
             cashBtn.textContent = `Забрать ${resp.est} BSK`;
             document.getElementById('mines-status').textContent = `Выигрыш: ${resp.est} BSK`;
         } catch (err) {
-            if (targetTile) targetTile.style.opacity = '1';
+            if (targetTile) { targetTile.style.transform = ''; targetTile.textContent = '?'; }
             document.getElementById('mines-status').textContent = err.message || 'Ошибка хода';
         } finally {
             minesBusy = false;
