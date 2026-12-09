@@ -1469,7 +1469,16 @@
             accent-color: var(--accent);
             cursor: pointer;
         }
-    </style>
+    
+    @media (max-width: 520px) {
+        .modal-card { max-height: 88vh; overflow-y: auto; padding: 18px 14px; }
+        .bet-controls, .game-actions { flex-wrap: wrap; gap: 8px; }
+        .wheel-display { width: 112px; height: 112px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+</style>
 </head>
 <body>
 
@@ -2974,16 +2983,56 @@
         return guestId;
     }
 
+    function showSiteAlert(msg, isError = true) {
+        let banner = document.getElementById('br-site-alert');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'br-site-alert';
+            banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9998;max-width:min(92vw,480px);padding:10px 16px;border-radius:12px;font-size:0.84rem;font-weight:700;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);display:none;text-align:center;backdrop-filter:blur(8px);';
+            document.body.appendChild(banner);
+        }
+        banner.style.background = isError ? 'rgba(127, 29, 29, 0.95)' : 'rgba(6, 78, 59, 0.95)';
+        banner.style.border = isError ? '1px solid rgba(248, 113, 113, 0.65)' : '1px solid rgba(52, 211, 153, 0.65)';
+        banner.style.color = '#ffffff';
+        banner.textContent = msg;
+        banner.style.display = 'block';
+        clearTimeout(banner._t);
+        banner._t = setTimeout(() => { banner.style.display = 'none'; }, 4200);
+    }
+
     async function apiPost(path, payload) {
         const base = String(BACKEND_URL || '').replace(/\/+$/, '');
-        const res = await fetch(`${base}${path}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Session-Token': getSessionToken() },
-            body: JSON.stringify(payload || {})
-        });
-        const data = await res.json();
+        let res;
+        try {
+            res = await fetch(`${base}${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Session-Token': getSessionToken() },
+                body: JSON.stringify(payload || {})
+            });
+        } catch {
+            const err = new Error('Нет связи с сервером. Проверьте интернет и попробуйте снова.');
+            showSiteAlert(err.message, true);
+            throw err;
+        }
+        let data = {};
+        try {
+            data = await res.json();
+        } catch {
+            data = {};
+        }
+        if (data && data.siteMode && data.siteMode !== 'open') {
+            applySiteMaintenanceState(data.siteMode, data.siteNotice);
+        }
         if (!res.ok || data.ok === false) {
-            throw new Error(data.error || `HTTP ${res.status}`);
+            const msg = data.error || (res.status === 503 ? 'Сайт временно на тех. работах или обновлении' : `Ошибка запроса (${res.status})`);
+            if (!msg.includes('Недостаточно BSK') && !msg.includes('Недостаточно средств')) {
+                showSiteAlert(msg, true);
+            }
+            throw new Error(msg);
+        }
+        if (typeof data.balance === 'number') {
+            state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
+            syncUI();
         }
         return data;
     }
@@ -3793,7 +3842,7 @@
         document.getElementById('crash-take-btn').disabled = false;
         document.getElementById('crash-status').textContent = 'Ракета летит — жми «Забрать выигрыш»!';
 
-        const targetCrash = Number(launchResp.plannedMax || 1.0);
+        const targetCrash = Number(launchResp.plannedMax || (1.1 + Math.random() * 4.5).toFixed(2));
         crashTimer = setInterval(async () => {
             if (crashMult >= targetCrash) {
                 clearInterval(crashTimer);
@@ -3825,8 +3874,10 @@
         }, 35);
     }
 
+    let crashTaking = false;
     async function takeCrash() {
-        if (!crashFlying) return;
+        if (!crashFlying || crashTaking) return;
+        crashTaking = true;
         clearInterval(crashTimer);
         crashFlying = false;
         document.getElementById('crash-take-btn').disabled = true;
@@ -3843,6 +3894,7 @@
         } catch (err) {
             document.getElementById('crash-status').textContent = err.message || 'Ошибка вывода';
         } finally {
+            crashTaking = false;
             document.getElementById('crash-launch-btn').disabled = false;
         }
     }
@@ -3940,16 +3992,23 @@
         listEl.innerHTML = items.slice(0, 20).map(o => {
             const [stLabel, stCls] = statusMap[o.status] || statusMap.pending;
             const kind = o.type === 'withdraw' ? '📤 Вывод' : '📥 Пополнение';
+            const statusHints = {
+                pending: 'Проверяется администратором',
+                done: o.type === 'deposit' ? 'BSK зачислены на баланс' : 'Выплата отправлена по реквизитам',
+                rejected: o.type === 'withdraw' ? 'Заявка отклонена, BSK возвращены на баланс' : 'Заявка отклонена'
+            };
+            const hintText = statusHints[o.status] || statusHints.pending;
             return `
                 <div class="order-card">
                     <div class="order-top">
                         <span>${kind} #${escapeHtml(o.reqId || '')}</span>
                         <span class="st-badge ${stCls}">${stLabel}</span>
                     </div>
-                    <div style="color:var(--text-muted);">
+                    <div style="color:var(--text-muted);margin-bottom:4px;">
                         Сумма: <strong style="color:var(--text-main);">${Number(o.coins || 0)} BSK</strong>
                         ${o.summary ? ` • ${escapeHtml(o.summary)}` : ''}
                     </div>
+                    <div style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(hintText)}</div>
                 </div>
             `;
         }).join('');

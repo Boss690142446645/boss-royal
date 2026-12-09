@@ -1294,7 +1294,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             target_crash = _generate_crash_point()
             _active_crash[pid] = {"bet": stake, "targetCrash": target_crash, "autoMult": auto_mult, "startedAt": _now(), "cashed": False}
             save_state(st)
-            self._send_json(200, {"ok": True, "balance": player["balance"], "plannedMax": target_crash})
+            self._send_json(200, {"ok": True, "balance": player["balance"]})
             return
 
         if path == "/api/games/crash/finish":
