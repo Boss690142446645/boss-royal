@@ -2441,9 +2441,10 @@
             const users = getUsersMap();
             const u = users[currentUserEmail];
             if (u) {
+                const uClaimed = Boolean(u.welcomeClaimed) || (localStorage.getItem(WELCOME_CLAIMED_STORAGE_KEY) === '1');
                 state = {
                     balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(u.balance) || 0)),
-                    welcomeClaimed: Boolean(u.welcomeClaimed),
+                    welcomeClaimed: uClaimed,
                     totalDepositedBsk: Number(u.totalDepositedBsk) || 0,
                     rounds: Number(u.rounds) || 0,
                     wins: Number(u.wins) || 0
@@ -2475,6 +2476,11 @@
             const raw = JSON.parse(localStorage.getItem('br_guest_state') || 'null');
             if (raw && raw.sig === signData(raw.data)) {
                 state = raw.data;
+            }
+        } catch {}
+        try {
+            if (localStorage.getItem(WELCOME_CLAIMED_STORAGE_KEY) === '1') {
+                state.welcomeClaimed = true;
             }
         } catch {}
         updateAuthUI(null);
@@ -2534,12 +2540,19 @@
             const primaryEndpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
             const altEndpoint = authMode === 'register' ? '/api/register' : '/api/login';
             const resolvedNick = nick || email.split('@')[0];
+            const guestPid = localStorage.getItem('br_guest_uid') || '';
             const payload = {
                 email,
                 username: email,
                 password: pass,
                 nick: resolvedNick,
-                playerId: getCurrentPlayerIdentity()
+                playerId: getCurrentPlayerIdentity(),
+                guestId: guestPid,
+                clientBalance: Math.max(0, Math.floor(Number(state.balance) || 0)),
+                clientWelcomeClaimed: Boolean(state.welcomeClaimed),
+                clientRounds: Math.max(0, Math.floor(Number(state.rounds) || 0)),
+                clientWins: Math.max(0, Math.floor(Number(state.wins) || 0)),
+                clientTotalDepositedBsk: Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0))
             };
 
             let resp = null;
@@ -2565,23 +2578,39 @@
 
             setSavedSessionProfile(normalizedUser);
             const users = getUsersMap();
+            const mergedBalance = typeof resp.balance === 'number'
+                ? resp.balance
+                : (resp.user && typeof resp.user.balance === 'number' ? resp.user.balance : state.balance);
+            const mergedWelcome = typeof resp.welcomeClaimed === 'boolean'
+                ? resp.welcomeClaimed
+                : Boolean(state.welcomeClaimed || (users[email] && users[email].welcomeClaimed));
+            const mergedDep = typeof resp.totalDepositedBsk === 'number'
+                ? Math.max(resp.totalDepositedBsk, Number(state.totalDepositedBsk) || 0)
+                : Number(state.totalDepositedBsk) || 0;
+            const mergedRounds = typeof resp.rounds === 'number'
+                ? Math.max(resp.rounds, Number(state.rounds) || 0)
+                : Number(state.rounds) || 0;
+            const mergedWins = typeof resp.wins === 'number'
+                ? Math.max(resp.wins, Number(state.wins) || 0)
+                : Number(state.wins) || 0;
+
             users[email] = {
                 ...(users[email] || {}),
                 email,
                 nick: normalizedUser.nick,
-                balance: typeof resp.balance === 'number' ? resp.balance : (resp.user && typeof resp.user.balance === 'number' ? resp.user.balance : state.balance),
-                welcomeClaimed: typeof resp.welcomeClaimed === 'boolean' ? resp.welcomeClaimed : state.welcomeClaimed,
-                totalDepositedBsk: typeof resp.totalDepositedBsk === 'number' ? resp.totalDepositedBsk : state.totalDepositedBsk,
-                rounds: typeof resp.rounds === 'number' ? resp.rounds : state.rounds,
-                wins: typeof resp.wins === 'number' ? resp.wins : state.wins
+                balance: mergedBalance,
+                welcomeClaimed: mergedWelcome,
+                totalDepositedBsk: mergedDep,
+                rounds: mergedRounds,
+                wins: mergedWins
             };
             saveUsersMap(users);
 
-            if (typeof users[email].balance === 'number') state.balance = users[email].balance;
-            if (typeof resp.welcomeClaimed === 'boolean') state.welcomeClaimed = resp.welcomeClaimed;
-            if (typeof resp.totalDepositedBsk === 'number') state.totalDepositedBsk = resp.totalDepositedBsk;
-            if (typeof resp.rounds === 'number') state.rounds = resp.rounds;
-            if (typeof resp.wins === 'number') state.wins = resp.wins;
+            state.balance = mergedBalance;
+            state.welcomeClaimed = mergedWelcome;
+            state.totalDepositedBsk = mergedDep;
+            state.rounds = mergedRounds;
+            state.wins = mergedWins;
 
             updateAuthUI(normalizedUser);
             syncUI();
@@ -2633,15 +2662,86 @@
         return Math.floor(state.totalDepositedBsk / 500) + 1;
     }
 
-    async function claimFirstWelcomeBonus() {
-        if (state.welcomeClaimed) return;
+    const WELCOME_CLAIMED_STORAGE_KEY = 'br_welcome_claimed_v1';
+
+    function isWelcomeClaimedLocal() {
+        if (state && state.welcomeClaimed) return true;
         try {
-            const resp = await apiPost('/api/bonus/welcome', { playerId: getCurrentPlayerIdentity() });
-            state.welcomeClaimed = Boolean(resp.welcomeClaimed);
-            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            if (localStorage.getItem(WELCOME_CLAIMED_STORAGE_KEY) === '1') return true;
+        } catch {}
+        if (currentUserEmail) {
+            try {
+                const users = getUsersMap();
+                if (users[currentUserEmail] && users[currentUserEmail].welcomeClaimed) return true;
+            } catch {}
+        }
+        return false;
+    }
+
+    function markWelcomeClaimedLocal() {
+        state.welcomeClaimed = true;
+        try {
+            localStorage.setItem(WELCOME_CLAIMED_STORAGE_KEY, '1');
+        } catch {}
+        if (currentUserEmail) {
+            try {
+                const users = getUsersMap();
+                if (users[currentUserEmail]) {
+                    users[currentUserEmail].welcomeClaimed = true;
+                    saveUsersMap(users);
+                }
+            } catch {}
+        }
+        saveUserState();
+    }
+
+    let welcomeClaimBusy = false;
+
+    async function claimFirstWelcomeBonus() {
+        if (isWelcomeClaimedLocal()) {
+            markWelcomeClaimedLocal();
+            syncUI();
+            return;
+        }
+        if (welcomeClaimBusy) return;
+        welcomeClaimBusy = true;
+        const btn = document.getElementById('claim-welcome-hero');
+        if (btn) {
+            btn.disabled = true;
+            btn.style.display = 'none';
+        }
+        try {
+            const resp = await apiPost('/api/bonus/welcome', {
+                playerId: getCurrentPlayerIdentity(),
+                email: currentUserEmail || null
+            });
+            state.welcomeClaimed = resp.welcomeClaimed !== undefined ? Boolean(resp.welcomeClaimed) : true;
+            if (typeof resp.balance === 'number') {
+                state.balance = resp.balance;
+            } else if (!resp.alreadyClaimed) {
+                state.balance = Math.min(MAX_CLIENT_BALANCE, (Number(state.balance) || 0) + 50);
+            }
+            if (state.welcomeClaimed) {
+                markWelcomeClaimedLocal();
+            }
             playWinSound();
             syncUI();
-        } catch {}
+            await syncFromBackend();
+        } catch (err) {
+            const msg = String(err?.message || '');
+            if (msg.includes('уже получен') || msg.toLowerCase().includes('already claimed')) {
+                markWelcomeClaimedLocal();
+                syncUI();
+            } else {
+                welcomeClaimBusy = false;
+                if (btn && !isWelcomeClaimedLocal()) {
+                    btn.disabled = false;
+                    btn.style.display = 'inline-flex';
+                }
+            }
+        } finally {
+            welcomeClaimBusy = false;
+        }
     }
 
     // --- REAL ONLINE & LIVE FEED (ONLY REAL ACTIVITY) ---
@@ -2882,9 +2982,12 @@
         document.getElementById('st-wins').textContent = state.wins;
         document.getElementById('st-bal').textContent = `${state.balance} BSK`;
 
+        const claimedState = isWelcomeClaimedLocal();
+        state.welcomeClaimed = claimedState;
         const claimBtn = document.getElementById('claim-welcome-hero');
         if (claimBtn) {
-            claimBtn.style.display = state.welcomeClaimed ? 'none' : 'inline-flex';
+            claimBtn.style.display = claimedState ? 'none' : 'inline-flex';
+            claimBtn.disabled = Boolean(claimedState);
         }
         if (currentUserEmail) {
             const users = getUsersMap();
@@ -3079,7 +3182,9 @@
                 if (typeof data.rounds === 'number') state.rounds = data.rounds;
                 if (typeof data.wins === 'number') state.wins = data.wins;
                 if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = data.totalDepositedBsk;
-                if (typeof data.welcomeClaimed === 'boolean') state.welcomeClaimed = data.welcomeClaimed;
+                if (typeof data.welcomeClaimed === 'boolean') {
+                    state.welcomeClaimed = Boolean(state.welcomeClaimed || data.welcomeClaimed);
+                }
                 syncUI();
             }
             if (Array.isArray(data.orders)) {

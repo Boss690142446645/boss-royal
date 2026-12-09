@@ -927,7 +927,24 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                         return
 
             salt = secrets.token_hex(16)
-            old_player = dict(player)
+            guest_key = str(body.get("guestId") or "").strip()[:64]
+            guest_player = st.get("players", {}).get(guest_key) if guest_key else None
+            sources = [p for p in (player, guest_player) if isinstance(p, dict)]
+
+            carried_balance = max([0] + [int(p.get("balance", 0)) for p in sources])
+            try:
+                cli_bal = int(body.get("clientBalance") or 0)
+            except (TypeError, ValueError):
+                cli_bal = 0
+            if carried_balance == 0 and 0 <= cli_bal <= 500:
+                carried_balance = cli_bal
+            carried_balance = min(MAX_BALANCE, max(0, carried_balance))
+
+            carried_welcome = any(bool(p.get("welcomeClaimed", False)) for p in sources) or bool(body.get("clientWelcomeClaimed"))
+            carried_dep = max([0] + [int(p.get("totalDepositedBsk", 0)) for p in sources])
+            carried_rounds = max([0] + [int(p.get("rounds", 0)) for p in sources])
+            carried_wins = max([0] + [int(p.get("wins", 0)) for p in sources])
+
             users[email] = {
                 "email": email,
                 "nick": nick,
@@ -939,11 +956,11 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                 "playerId": email,
                 "nick": nick,
                 "email": email,
-                "balance": 0,
-                "welcomeClaimed": False,
-                "totalDepositedBsk": 0,
-                "rounds": int(old_player.get("rounds", 0)),
-                "wins": int(old_player.get("wins", 0)),
+                "balance": carried_balance,
+                "welcomeClaimed": carried_welcome,
+                "totalDepositedBsk": carried_dep,
+                "rounds": carried_rounds,
+                "wins": carried_wins,
                 "lastActive": int(_now()),
                 "createdAt": int(_now()),
             }
@@ -1027,13 +1044,26 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
 
 
         if path == "/api/bonus/welcome":
-            if player.get("welcomeClaimed"):
-                self._send_json(400, {"ok": False, "error": "Бонус уже получен"})
+            linked_email = str(player.get("email") or (user_obj.get("email") if isinstance(user_obj, dict) else "") or "").strip().lower()
+            linked_player = st.get("players", {}).get(linked_email) if linked_email else None
+            already_claimed = bool(player.get("welcomeClaimed")) or bool(isinstance(linked_player, dict) and linked_player.get("welcomeClaimed"))
+            if already_claimed:
+                player["welcomeClaimed"] = True
+                if isinstance(linked_player, dict):
+                    linked_player["welcomeClaimed"] = True
+                    linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player.get("balance", 0))))
+                    player["balance"] = linked_player["balance"]
+                save_state(st)
+                self._send_json(200, {"ok": True, "alreadyClaimed": True, "balance": int(player.get("balance", 0)), "welcomeClaimed": True})
                 return
             player["welcomeClaimed"] = True
             player["balance"] = min(MAX_BALANCE, int(player.get("balance", 0)) + 50)
+            if isinstance(linked_player, dict) and linked_player is not player:
+                linked_player["welcomeClaimed"] = True
+                linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player["balance"])))
+                player["balance"] = linked_player["balance"]
             save_state(st)
-            self._send_json(200, {"ok": True, "balance": player["balance"], "welcomeClaimed": True})
+            self._send_json(200, {"ok": True, "balance": int(player["balance"]), "welcomeClaimed": True})
             return
 
         if path == "/api/orders/deposit":
