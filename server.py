@@ -38,6 +38,42 @@ RATE_LIMIT_WINDOW = 10.0
 RATE_LIMIT_MAX = 40
 _rate_buckets: dict[str, list[float]] = {}
 
+LOGIN_FAIL_WINDOW = 300.0
+LOGIN_FAIL_MAX = 8
+LOGIN_LOCK_SECONDS = 120.0
+_login_failures: dict[str, list[float]] = {}
+_login_locks: dict[str, float] = {}
+
+ORDER_COOLDOWN_SECONDS = 25.0
+_last_order_ts: dict[str, float] = {}
+
+
+def _check_login_lock(key: str) -> int:
+    now = _now()
+    until = _login_locks.get(key, 0.0)
+    if until > now:
+        return int(until - now) + 1
+    if key in _login_locks:
+        _login_locks.pop(key, None)
+    return 0
+
+
+def _record_login_failure(key: str) -> int:
+    now = _now()
+    arr = [t for t in _login_failures.get(key, []) if now - t <= LOGIN_FAIL_WINDOW]
+    arr.append(now)
+    _login_failures[key] = arr
+    if len(arr) >= LOGIN_FAIL_MAX:
+        _login_locks[key] = now + LOGIN_LOCK_SECONDS
+        _login_failures[key] = []
+        return int(LOGIN_LOCK_SECONDS)
+    return 0
+
+
+def _clear_login_failures(key: str) -> None:
+    _login_failures.pop(key, None)
+    _login_locks.pop(key, None)
+
 _state_lock = threading.RLock()
 _awaiting_notice_chats: set[str] = set()
 
@@ -652,17 +688,20 @@ def resolve_session(st: dict, token: str | None, fallback_player_id: str | None 
     for k in expired:
         tokens.pop(k, None)
 
-    if token and token in tokens:
-        t_info = tokens[token]
-        pid = t_info["playerId"]
-        player = st.setdefault("players", {}).get(pid)
-        if not player:
-            player = _default_player(pid, email=t_info.get("email"))
-            st["players"][pid] = player
-        player["lastActive"] = int(now)
-        email = t_info.get("email")
-        user_obj = st.get("users", {}).get(email) if email else None
-        return pid, user_obj, player
+    if token:
+        if token in tokens:
+            t_info = tokens[token]
+            pid = t_info["playerId"]
+            player = st.setdefault("players", {}).get(pid)
+            if not player:
+                player = _default_player(pid, email=t_info.get("email"))
+                st["players"][pid] = player
+            player["lastActive"] = int(now)
+            email = t_info.get("email")
+            user_obj = st.get("users", {}).get(email) if email else None
+            return pid, user_obj, player
+        # Token provided but invalid/expired: fall back to safe guest ID without trusting arbitrary playerId
+        fallback_player_id = None
 
     pid = (fallback_player_id or "").strip()[:64]
     if not pid or (not pid.startswith("Guest_") and "@" not in pid):
@@ -760,6 +799,14 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             return None
 
     def _client_ip(self) -> str:
+        xff = str(self.headers.get("X-Forwarded-For") or "").strip()
+        if xff:
+            first_ip = xff.split(",")[0].strip()
+            if first_ip:
+                return first_ip[:64]
+        xri = str(self.headers.get("X-Real-IP") or "").strip()
+        if xri:
+            return xri[:64]
         return self.client_address[0] if self.client_address else "127.0.0.1"
 
     def do_GET(self) -> None:
@@ -926,14 +973,24 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
         if path == "/api/auth/login":
             email = str(body.get("email") or "").strip().lower()
             password = str(body.get("password") or "")
+            lock_key = f"{self._client_ip()}:{email}"
+            rem_lock = _check_login_lock(lock_key)
+            if rem_lock > 0:
+                self._send_json(429, {"ok": False, "error": f"Слишком много попыток входа. Подождите {rem_lock} сек."})
+                return
             u = st.get("users", {}).get(email)
             if not u:
-                self._send_json(401, {"ok": False, "error": "Неверная почта или пароль"})
+                locked_sec = _record_login_failure(lock_key)
+                err_txt = f"Неверная почта или пароль. Блокировка на {locked_sec} сек." if locked_sec else "Неверная почта или пароль"
+                self._send_json(401, {"ok": False, "error": err_txt})
                 return
             expected = _hash_password(password, u["salt"])
             if not hmac.compare_digest(expected, u["passHash"]):
-                self._send_json(401, {"ok": False, "error": "Неверная почта или пароль"})
+                locked_sec = _record_login_failure(lock_key)
+                err_txt = f"Неверная почта или пароль. Блокировка на {locked_sec} сек." if locked_sec else "Неверная почта или пароль"
+                self._send_json(401, {"ok": False, "error": err_txt})
                 return
+            _clear_login_failures(lock_key)
 
             p_now = st.setdefault("players", {}).setdefault(email, _default_player(email, u["nick"], email))
             p_now["lastActive"] = int(_now())
@@ -980,6 +1037,13 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             return
 
         if path == "/api/orders/deposit":
+            order_key = f"dep:{pid}:{self._client_ip()}"
+            elapsed = _now() - _last_order_ts.get(order_key, 0.0)
+            if elapsed < ORDER_COOLDOWN_SECONDS:
+                wait_s = int(ORDER_COOLDOWN_SECONDS - elapsed) + 1
+                self._send_json(429, {"ok": False, "error": f"Слишком частые заявки. Подождите {wait_s} сек."})
+                return
+            _last_order_ts[order_key] = _now()
             coins = int(body.get("coins") or 0)
             sender_note = str(body.get("senderNote") or "").strip()
             pay_desc = str(body.get("payDesc") or "").strip()
@@ -1010,6 +1074,13 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             return
 
         if path == "/api/orders/withdraw":
+            order_key = f"wd:{pid}:{self._client_ip()}"
+            elapsed = _now() - _last_order_ts.get(order_key, 0.0)
+            if elapsed < ORDER_COOLDOWN_SECONDS:
+                wait_s = int(ORDER_COOLDOWN_SECONDS - elapsed) + 1
+                self._send_json(429, {"ok": False, "error": f"Слишком частые заявки на вывод. Подождите {wait_s} сек."})
+                return
+            _last_order_ts[order_key] = _now()
             coins = int(body.get("coins") or 0)
             address = str(body.get("address") or "").strip()
             network = str(body.get("network") or "").strip()
