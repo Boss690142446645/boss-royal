@@ -14,7 +14,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
-STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
+DATA_DIR = Path(os.environ.get("BR_DATA_DIR") or BASE_DIR)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
 HTML_FILE = BASE_DIR / "BossRoyal-v8_4.html"
 FAVICON_FILE = BASE_DIR / "favicon.png"
 
@@ -147,8 +149,15 @@ def _load_state_unlocked() -> dict:
 
 def save_state(st: dict) -> None:
     with _state_lock:
-        tmp = STATE_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+        serialized = json.dumps(st, ensure_ascii=False, indent=2)
+        tmp = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.tmp")
+        tmp.write_text(serialized, encoding="utf-8")
+        try:
+            if STATE_FILE.exists():
+                bak = STATE_FILE.with_name(f"{STATE_FILE.name}.bak")
+                bak.write_text(STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+        except Exception:
+            pass
         os.replace(tmp, STATE_FILE)
 
 
@@ -691,15 +700,14 @@ def resolve_session(st: dict, token: str | None, fallback_player_id: str | None 
     if token:
         if token in tokens:
             t_info = tokens[token]
-            email = str(t_info.get("email") or "").strip().lower()
-            user_obj = st.get("users", {}).get(email) if email else None
-            pid = email if user_obj else t_info["playerId"]
+            pid = t_info["playerId"]
             player = st.setdefault("players", {}).get(pid)
             if not player:
-                nick = user_obj.get("nick") if isinstance(user_obj, dict) else None
-                player = _default_player(pid, nick=nick, email=email or None)
+                player = _default_player(pid, email=t_info.get("email"))
                 st["players"][pid] = player
             player["lastActive"] = int(now)
+            email = t_info.get("email")
+            user_obj = st.get("users", {}).get(email) if email else None
             return pid, user_obj, player
         # Token provided but invalid/expired: fall back to safe guest ID without trusting arbitrary playerId
         fallback_player_id = None
@@ -824,12 +832,6 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             st = load_state()
             tg_changed = process_telegram_updates(st)
             pid, user_obj, player = resolve_session(st, token, req_pid)
-            if isinstance(user_obj, dict) and user_obj.get("email"):
-                u_em = str(user_obj["email"]).strip().lower()
-                u_player = st.setdefault("players", {}).get(u_em)
-                if isinstance(u_player, dict):
-                    player = u_player
-                    pid = u_em
             if tg_changed:
                 save_state(st)
 
@@ -947,7 +949,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                 carried_balance = cli_bal
             carried_balance = min(MAX_BALANCE, max(0, carried_balance))
 
-            carried_welcome = bool(isinstance(player, dict) and player.get("email") == email and player.get("welcomeClaimed", False)) or bool(isinstance(guest_player, dict) and guest_player.get("email") == email and guest_player.get("welcomeClaimed", False))
+            carried_welcome = any(bool(p.get("welcomeClaimed", False)) for p in sources) or bool(body.get("clientWelcomeClaimed"))
             carried_dep = max([0] + [int(p.get("totalDepositedBsk", 0)) for p in sources])
             carried_rounds = max([0] + [int(p.get("rounds", 0)) for p in sources])
             carried_wins = max([0] + [int(p.get("wins", 0)) for p in sources])
@@ -1051,32 +1053,26 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
 
 
         if path == "/api/bonus/welcome":
-            req_email = str(body.get("email") or "").strip().lower()
-            linked_email = str((user_obj.get("email") if isinstance(user_obj, dict) else "") or player.get("email") or req_email or "").strip().lower()
-            if not linked_email and not user_obj:
-                self._send_json(401, {"ok": False, "error": "Для получения приветственного бонуса необходима регистрация или вход в аккаунт"})
-                return
-            target_player = st.setdefault("players", {}).get(linked_email) if linked_email else player
-            if not isinstance(target_player, dict):
-                target_player = _default_player(linked_email or pid, email=linked_email or None)
-                st["players"][linked_email or pid] = target_player
-            target_player["lastActive"] = int(_now())
-
-            already_claimed = bool(target_player.get("welcomeClaimed"))
+            linked_email = str(player.get("email") or (user_obj.get("email") if isinstance(user_obj, dict) else "") or "").strip().lower()
+            linked_player = st.get("players", {}).get(linked_email) if linked_email else None
+            already_claimed = bool(player.get("welcomeClaimed")) or bool(isinstance(linked_player, dict) and linked_player.get("welcomeClaimed"))
             if already_claimed:
-                target_player["welcomeClaimed"] = True
                 player["welcomeClaimed"] = True
-                player["balance"] = int(target_player.get("balance", 0))
+                if isinstance(linked_player, dict):
+                    linked_player["welcomeClaimed"] = True
+                    linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player.get("balance", 0))))
+                    player["balance"] = linked_player["balance"]
                 save_state(st)
-                self._send_json(200, {"ok": True, "alreadyClaimed": True, "balance": int(target_player.get("balance", 0)), "welcomeClaimed": True})
+                self._send_json(200, {"ok": True, "alreadyClaimed": True, "balance": int(player.get("balance", 0)), "welcomeClaimed": True})
                 return
-
-            target_player["welcomeClaimed"] = True
-            target_player["balance"] = min(MAX_BALANCE, int(target_player.get("balance", 0)) + 50)
             player["welcomeClaimed"] = True
-            player["balance"] = int(target_player["balance"])
+            player["balance"] = min(MAX_BALANCE, int(player.get("balance", 0)) + 50)
+            if isinstance(linked_player, dict) and linked_player is not player:
+                linked_player["welcomeClaimed"] = True
+                linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player["balance"])))
+                player["balance"] = linked_player["balance"]
             save_state(st)
-            self._send_json(200, {"ok": True, "alreadyClaimed": False, "balance": int(target_player["balance"]), "welcomeClaimed": True})
+            self._send_json(200, {"ok": True, "balance": int(player["balance"]), "welcomeClaimed": True})
             return
 
         if path == "/api/orders/deposit":

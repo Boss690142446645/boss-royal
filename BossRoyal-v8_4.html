@@ -2438,12 +2438,10 @@
     function loadUserState() {
         const savedTok = getSessionToken();
         if (currentUserEmail) {
-            const em = String(currentUserEmail).trim().toLowerCase();
-            currentUserEmail = em;
             const users = getUsersMap();
-            const u = users[em];
+            const u = users[currentUserEmail];
             if (u) {
-                const uClaimed = Boolean(u.welcomeClaimed) || (localStorage.getItem(getUserWelcomeKey(em)) === '1');
+                const uClaimed = Boolean(u.welcomeClaimed) || (localStorage.getItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase()) === '1');
                 state = {
                     balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(u.balance) || 0)),
                     welcomeClaimed: uClaimed,
@@ -2455,22 +2453,12 @@
                 return;
             }
             const cachedProfile = getSavedSessionProfile();
-            if (cachedProfile && String(cachedProfile.email || '').toLowerCase() === em) {
-                const uClaimed = localStorage.getItem(getUserWelcomeKey(em)) === '1';
-                state = {
-                    balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(state.balance) || 0)),
-                    welcomeClaimed: uClaimed,
-                    totalDepositedBsk: Number(state.totalDepositedBsk) || 0,
-                    rounds: Number(state.rounds) || 0,
-                    wins: Number(state.wins) || 0
-                };
+            if (cachedProfile && cachedProfile.email === currentUserEmail) {
                 updateAuthUI(cachedProfile);
                 return;
             }
             if (savedTok) {
-                const uClaimed = localStorage.getItem(getUserWelcomeKey(em)) === '1';
-                state.welcomeClaimed = uClaimed;
-                updateAuthUI({ email: em, nick: em.split('@')[0] });
+                updateAuthUI({ email: currentUserEmail, nick: currentUserEmail.split('@')[0] });
                 return;
             }
             currentUserEmail = null;
@@ -2478,29 +2466,20 @@
         } else if (savedTok) {
             const cachedProfile = getSavedSessionProfile();
             if (cachedProfile && cachedProfile.email) {
-                currentUserEmail = String(cachedProfile.email).trim().toLowerCase();
-                localStorage.setItem('br_current_user', currentUserEmail);
-                const uClaimed = localStorage.getItem(getUserWelcomeKey(currentUserEmail)) === '1';
-                state.welcomeClaimed = uClaimed;
+                currentUserEmail = cachedProfile.email;
+                localStorage.setItem('br_current_user', cachedProfile.email);
                 updateAuthUI(cachedProfile);
                 return;
             }
         }
-        state = {
-            balance: 0,
-            welcomeClaimed: false,
-            totalDepositedBsk: 0,
-            rounds: 0,
-            wins: 0
-        };
         try {
             const raw = JSON.parse(localStorage.getItem('br_guest_state') || 'null');
             if (raw && raw.sig === signData(raw.data)) {
-                state = { ...state, ...raw.data };
+                state = raw.data;
             }
         } catch {}
         try {
-            if (localStorage.getItem(getGuestWelcomeKey()) === '1') {
+            if (localStorage.getItem(getWelcomeScopeKey()) === '1') {
                 state.welcomeClaimed = true;
             }
         } catch {}
@@ -2686,7 +2665,10 @@
         return Math.floor(state.totalDepositedBsk / 500) + 1;
     }
 
-    function getGuestWelcomeKey() {
+    function getWelcomeScopeKey() {
+        if (currentUserEmail) {
+            return 'br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase();
+        }
         let gid = '';
         try {
             gid = localStorage.getItem('br_guest_uid') || '';
@@ -2694,47 +2676,32 @@
         return 'br_welcome_claimed_guest_' + (gid || 'default');
     }
 
-    function getUserWelcomeKey(email) {
-        return 'br_welcome_claimed_user_' + String(email || '').trim().toLowerCase();
-    }
-
-    function isWelcomeClaimedForCurrentAccount() {
+    function isWelcomeClaimedLocal() {
+        if (state && state.welcomeClaimed) return true;
         if (currentUserEmail) {
-            const em = String(currentUserEmail).trim().toLowerCase();
-            if (state && state.welcomeClaimed) return true;
             try {
                 const users = getUsersMap();
-                if (users[em] && users[em].welcomeClaimed) return true;
+                if (users[currentUserEmail] && users[currentUserEmail].welcomeClaimed) return true;
             } catch {}
-            try {
-                if (localStorage.getItem(getUserWelcomeKey(em)) === '1') return true;
-            } catch {}
-            return false;
         }
-        if (state && state.welcomeClaimed) return true;
         try {
-            if (localStorage.getItem(getGuestWelcomeKey()) === '1') return true;
+            if (localStorage.getItem(getWelcomeScopeKey()) === '1') return true;
         } catch {}
         return false;
     }
 
-    function markWelcomeClaimedForCurrentAccount() {
+    function markWelcomeClaimedLocal() {
         state.welcomeClaimed = true;
+        try {
+            localStorage.setItem(getWelcomeScopeKey(), '1');
+        } catch {}
         if (currentUserEmail) {
-            const em = String(currentUserEmail).trim().toLowerCase();
-            try {
-                localStorage.setItem(getUserWelcomeKey(em), '1');
-            } catch {}
             try {
                 const users = getUsersMap();
-                if (users[em]) {
-                    users[em].welcomeClaimed = true;
+                if (users[currentUserEmail]) {
+                    users[currentUserEmail].welcomeClaimed = true;
                     saveUsersMap(users);
                 }
-            } catch {}
-        } else {
-            try {
-                localStorage.setItem(getGuestWelcomeKey(), '1');
             } catch {}
         }
         saveUserState();
@@ -2743,13 +2710,8 @@
     let welcomeClaimBusy = false;
 
     async function claimFirstWelcomeBonus() {
-        if (!currentUserEmail) {
-            showSiteAlert('Чтобы забрать приветственный бонус 50 BSK, сначала войдите или зарегистрируйтесь в аккаунте.', true);
-            openModal('auth-modal');
-            return;
-        }
-        if (isWelcomeClaimedForCurrentAccount()) {
-            markWelcomeClaimedForCurrentAccount();
+        if (isWelcomeClaimedLocal()) {
+            markWelcomeClaimedLocal();
             syncUI();
             return;
         }
@@ -2758,35 +2720,36 @@
         const btn = document.getElementById('claim-welcome-hero');
         if (btn) {
             btn.disabled = true;
+            btn.style.display = 'none';
         }
         try {
             const resp = await apiPost('/api/bonus/welcome', {
                 playerId: getCurrentPlayerIdentity(),
-                email: currentUserEmail
+                email: currentUserEmail || null
             });
-            const already = Boolean(resp.alreadyClaimed);
             state.welcomeClaimed = resp.welcomeClaimed !== undefined ? Boolean(resp.welcomeClaimed) : true;
             if (typeof resp.balance === 'number') {
                 state.balance = resp.balance;
-            } else if (!already) {
+            } else if (!resp.alreadyClaimed) {
                 state.balance = Math.min(MAX_CLIENT_BALANCE, (Number(state.balance) || 0) + 50);
             }
             if (state.welcomeClaimed) {
-                markWelcomeClaimedForCurrentAccount();
+                markWelcomeClaimedLocal();
             }
-            if (!already) {
-                playWinSound();
-                showSiteAlert('Приветственный бонус +50 BSK зачислен на ваш аккаунт!', false);
-            }
+            playWinSound();
             syncUI();
             await syncFromBackend();
         } catch (err) {
             const msg = String(err?.message || '');
             if (msg.includes('уже получен') || msg.toLowerCase().includes('already claimed')) {
-                markWelcomeClaimedForCurrentAccount();
+                markWelcomeClaimedLocal();
                 syncUI();
-            } else if (btn) {
-                btn.disabled = false;
+            } else {
+                welcomeClaimBusy = false;
+                if (btn && !isWelcomeClaimedLocal()) {
+                    btn.disabled = false;
+                    btn.style.display = 'inline-flex';
+                }
             }
         } finally {
             welcomeClaimBusy = false;
@@ -2807,7 +2770,7 @@
         }
     }
 
-    setInterval(simulateLiveActivity, 8000);
+    setInterval(simulateLiveActivity, 15000);
 
     // --- CASINO PLAYLIST (5 FILES, NO SYNTH FALLBACK) ---
     const CASINO_TRACKS = [
@@ -3031,12 +2994,12 @@
         document.getElementById('st-wins').textContent = state.wins;
         document.getElementById('st-bal').textContent = `${state.balance} BSK`;
 
-        const claimedState = isWelcomeClaimedForCurrentAccount();
+        const claimedState = isWelcomeClaimedLocal();
         state.welcomeClaimed = claimedState;
         const claimBtn = document.getElementById('claim-welcome-hero');
         if (claimBtn) {
             claimBtn.style.display = claimedState ? 'none' : 'inline-flex';
-            claimBtn.disabled = Boolean(claimedState || welcomeClaimBusy);
+            claimBtn.disabled = Boolean(claimedState);
         }
         if (currentUserEmail) {
             const users = getUsersMap();
@@ -3232,10 +3195,7 @@
                 if (typeof data.wins === 'number') state.wins = data.wins;
                 if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = data.totalDepositedBsk;
                 if (typeof data.welcomeClaimed === 'boolean') {
-                    state.welcomeClaimed = Boolean(data.welcomeClaimed || isWelcomeClaimedForCurrentAccount());
-                    if (state.welcomeClaimed) {
-                        markWelcomeClaimedForCurrentAccount();
-                    }
+                    state.welcomeClaimed = Boolean(state.welcomeClaimed || data.welcomeClaimed);
                 }
                 syncUI();
             }
@@ -3523,7 +3483,7 @@
         }
     }
 
-    setInterval(syncFromBackend, 6000);
+    setInterval(syncFromBackend, 15000);
 
     const bets = { bj: 10, roul: 10, mines: 10, crash: 10 };
     const armedMax = { bj: false, roul: false, mines: false, crash: false };

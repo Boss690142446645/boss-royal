@@ -1,3 +1,5 @@
-__pycache__/
-*.py[cod]
 .env
+.env.*
+!.env.example
+bossroyal_server_state.json*
+__pycache__/
