@@ -5,6 +5,7 @@ import math
 import os
 import random
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -36,6 +37,9 @@ RED_NUMBERS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36
 RATE_LIMIT_WINDOW = 10.0
 RATE_LIMIT_MAX = 40
 _rate_buckets: dict[str, list[float]] = {}
+
+_state_lock = threading.RLock()
+_awaiting_notice_chats: set[str] = set()
 
 _active_bj: dict[str, dict] = {}
 _active_mines: dict[str, dict] = {}
@@ -81,6 +85,11 @@ def _default_state() -> dict:
 
 
 def load_state() -> dict:
+    with _state_lock:
+        return _load_state_unlocked()
+
+
+def _load_state_unlocked() -> dict:
     if not STATE_FILE.exists():
         st = _default_state()
         save_state(st)
@@ -101,9 +110,10 @@ def load_state() -> dict:
 
 
 def save_state(st: dict) -> None:
-    tmp = STATE_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, STATE_FILE)
+    with _state_lock:
+        tmp = STATE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, STATE_FILE)
 
 
 def allow_request(ip: str) -> bool:
@@ -133,19 +143,27 @@ def tg_api_call(method: str, payload: dict) -> dict | None:
         return None
 
 
+DEFAULT_NOTICE_MAINTENANCE = "Проводятся внеплановые технические работы. Скоро восстановим доступ к BOSS ROYAL!"
+DEFAULT_NOTICE_UPDATING = "На сайте устанавливается новое обновление BOSS ROYAL. Скоро вернёмся в строй!"
+
+
 def admin_keyboard() -> dict:
     return {
         "keyboard": [
             [
-                {"text": "🟢 Сайт: ОТКРЫТ"},
-                {"text": "🔴 Тех. неполадки"},
+                {"text": "🟢 Включить сайт"},
+                {"text": "🔴 Выключить сайт"},
             ],
             [
-                {"text": "🛠 Обновление сайта"},
+                {"text": "🛠 Режим обновления"},
+                {"text": "✏️ Текст на сайте"},
+            ],
+            [
+                {"text": "🎛 Панель управления"},
                 {"text": "📊 Статистика"},
             ],
             [
-                {"text": "⏳ Ожидающие заявки"},
+                {"text": "⏳ Заявки"},
                 {"text": "🏆 Топ игроков"},
             ],
         ],
@@ -154,38 +172,136 @@ def admin_keyboard() -> dict:
     }
 
 
-def send_admin_panel(chat_id: str | int, text: str) -> None:
-    tg_api_call(
-        "sendMessage",
-        {
-            "chat_id": str(chat_id),
-            "text": text,
-            "parse_mode": "HTML",
-            "reply_markup": admin_keyboard(),
-        },
+def _site_mode_badge(mode: str) -> str:
+    return {
+        "open": "🟢 ВКЛЮЧЁН (работает в штатном режиме)",
+        "maintenance": "🔴 ВЫКЛЮЧЕН (Технические неполадки)",
+        "updating": "🛠 ОБНОВЛЕНИЕ (Идёт загрузка обновления)",
+    }.get(mode, mode)
+
+
+def _format_control_panel(st: dict) -> tuple[str, dict]:
+    mode = st.get("siteMode", "open")
+    notice = st.get("siteNotice", "")
+    users_cnt = len(st.get("users", {}))
+    players_cnt = len(st.get("players", {}))
+    pending_cnt = sum(1 for o in st.get("orders", {}).values() if o.get("status") == "pending")
+    now_ts = int(_now())
+    online_cnt = sum(
+        1 for p in st.get("players", {}).values()
+        if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 180
     )
+
+    text = (
+        f"👑 <b>ПАНЕЛЬ УПРАВЛЕНИЯ BOSS ROYAL</b>
+"
+        f"━━━━━━━━━━━━━━━━━━━━
+"
+        f"🌐 <b>Статус сайта:</b> {_site_mode_badge(mode)}
+"
+        f"💬 <b>Сообщение на заглушке:</b>
+<i>«{notice}»</i>
+"
+        f"━━━━━━━━━━━━━━━━━━━━
+"
+        f"🟢 <b>Онлайн сейчас:</b> {online_cnt} • 👥 <b>Аккаунтов:</b> {users_cnt} • 🎮 <b>Профилей:</b> {players_cnt}
+"
+        f"⏳ <b>Ожидающих заявок:</b> {pending_cnt}
+
+"
+        f"Выберите действие кнопками ниже:"
+    )
+
+    inline = {
+        "inline_keyboard": [
+            [
+                {
+                    "text": ("✅ 🟢 Включить сайт" if mode == "open" else "🟢 Включить сайт"),
+                    "callback_data": "site:open",
+                },
+            ],
+            [
+                {
+                    "text": ("✅ 🔴 Выключить (Тех. неполадки)" if mode == "maintenance" else "🔴 Выключить (Тех. неполадки)"),
+                    "callback_data": "site:maintenance",
+                },
+            ],
+            [
+                {
+                    "text": ("✅ 🛠 Режим обновления" if mode == "updating" else "🛠 Режим обновления"),
+                    "callback_data": "site:updating",
+                },
+            ],
+            [
+                {"text": "✏️ Изменить текст заглушки", "callback_data": "site:edit_notice"},
+                {"text": "🔄 Обновить", "callback_data": "panel:refresh"},
+            ],
+            [
+                {"text": f"⏳ Заявки ({pending_cnt})", "callback_data": "panel:orders"},
+                {"text": "📊 Статистика", "callback_data": "panel:stats"},
+                {"text": "🏆 Топ", "callback_data": "panel:top"},
+            ],
+        ]
+    }
+    return text, inline
+
+
+def send_admin_panel(chat_id: str | int, text: str, inline_markup: dict | None = None) -> None:
+    payload: dict = {
+        "chat_id": str(chat_id),
+        "text": text,
+        "parse_mode": "HTML",
+        "reply_markup": inline_markup if inline_markup is not None else admin_keyboard(),
+    }
+    tg_api_call("sendMessage", payload)
+
+
+def send_control_dashboard(chat_id: str | int, st: dict, ensure_reply_kb: bool = False) -> None:
+    if ensure_reply_kb:
+        tg_api_call(
+            "sendMessage",
+            {
+                "chat_id": str(chat_id),
+                "text": "⌨️ Меню быстрого доступа активировано.",
+                "reply_markup": admin_keyboard(),
+            },
+        )
+    text, inline = _format_control_panel(st)
+    send_admin_panel(chat_id, text, inline_markup=inline)
 
 
 def send_admin_order_message(order: dict) -> None:
     req_id = order["reqId"]
     if order["type"] == "deposit":
         text = (
-            f"💰 <b>НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{req_id}</b>\n\n"
-            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
-            f"💬 <b>Контакт / TG:</b> {order['senderNote']}\n"
-            f"💵 <b>Оплата:</b> {order['payDesc']}\n"
-            f"📍 <b>Реквизит:</b> <code>{order['targetAddr']}</code>\n"
+            f"💰 <b>НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{req_id}</b>
+
+"
+            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>
+"
+            f"💬 <b>Контакт / TG:</b> {order['senderNote']}
+"
+            f"💵 <b>Оплата:</b> {order['payDesc']}
+"
+            f"📍 <b>Реквизит:</b> <code>{order['targetAddr']}</code>
+"
             f"🪙 <b>Начислить:</b> <b>{order['coins']} BSK</b>"
         )
         approve_cb = f"dep_ok:{req_id}"
         reject_cb = f"dep_no:{req_id}"
     else:
         text = (
-            f"📤 <b>ЗАЯВКА НА ВЫВОД СРЕДСТВ #{req_id}</b>\n\n"
-            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
-            f"🪙 <b>Списано:</b> <b>{order['coins']} BSK</b>\n"
-            f"💸 <b>К выплате (после 5%):</b> <b>{order['payoutStr']}</b>\n"
-            f"👛 <b>Кошелёк / Сеть:</b> {order['network']}\n"
+            f"📤 <b>ЗАЯВКА НА ВЫВОД СРЕДСТВ #{req_id}</b>
+
+"
+            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>
+"
+            f"🪙 <b>Списано:</b> <b>{order['coins']} BSK</b>
+"
+            f"💸 <b>К выплате (после 5%):</b> <b>{order['payoutStr']}</b>
+"
+            f"👛 <b>Кошелёк / Сеть:</b> {order['network']}
+"
             f"📍 <b>Адрес:</b> <code>{order['address']}</code>"
         )
         approve_cb = f"wd_ok:{req_id}"
@@ -215,36 +331,74 @@ def _format_stats_summary(st: dict) -> str:
     total_bal = sum(max(0, int(p.get("balance", 0))) for p in players.values())
     pending_orders = [o for o in st.get("orders", {}).values() if o.get("status") == "pending"]
     mode = st.get("siteMode", "open")
-    mode_ru = {"open": "🟢 ОТКРЫТ", "maintenance": "🔴 ТЕХ. НЕПОЛАДКИ", "updating": "🛠 ОБНОВЛЕНИЕ"}.get(mode, mode)
     return (
-        f"📊 <b>СТАТИСТИКА BOSS ROYAL</b>\n\n"
-        f"🌐 <b>Режим сайта:</b> {mode_ru}\n"
-        f"👥 <b>Зарегистрировано аккаунтов:</b> {users_cnt}\n"
-        f"🎮 <b>Профилей в базе:</b> {len(players)}\n"
-        f"🪙 <b>Суммарный баланс BSK:</b> {total_bal}\n"
+        f"📊 <b>СТАТИСТИКА BOSS ROYAL</b>
+"
+        f"━━━━━━━━━━━━━━━━━━━━
+"
+        f"🌐 <b>Режим сайта:</b> {_site_mode_badge(mode)}
+"
+        f"👥 <b>Зарегистрировано аккаунтов:</b> {users_cnt}
+"
+        f"🎮 <b>Профилей в базе:</b> {len(players)}
+"
+        f"🪙 <b>Суммарный баланс BSK:</b> {total_bal}
+"
         f"⏳ <b>Ожидающих заявок:</b> {len(pending_orders)}"
     )
 
 
-def _format_pending_orders(st: dict) -> str:
+def _format_pending_orders(st: dict) -> tuple[str, dict | None]:
     pending = [o for o in st.get("orders", {}).values() if o.get("status") == "pending"]
     if not pending:
-        return "⏳ <b>Ожидающих заявок нет.</b>"
-    lines = ["⏳ <b>ОЖИДАЮЩИЕ ЗАЯВКИ:</b>\n"]
-    for o in pending[-15:]:
-        kind = "💰 Пополнение" if o.get("type") == "deposit" else "📤 Вывод"
-        lines.append(f"• <b>#{o.get('reqId')}</b> — {kind}: <b>{o.get('coins')} BSK</b> ({o.get('playerId')})")
-    return "\n".join(lines)
+        return "⏳ <b>Ожидающих заявок нет.</b>", {
+            "inline_keyboard": [[{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}]]
+        }
+    lines = ["⏳ <b>ОЖИДАЮЩИЕ ЗАЯВКИ:</b>
+"]
+    buttons = []
+    for o in pending[-10:]:
+        req_id = o.get("reqId")
+        is_dep = o.get("type") == "deposit"
+        kind = "💰 Пополнение" if is_dep else "📤 Вывод"
+        lines.append(f"• <b>#{req_id}</b> — {kind}: <b>{o.get('coins')} BSK</b> ({o.get('playerId')})")
+        ok_cb = f"dep_ok:{req_id}" if is_dep else f"wd_ok:{req_id}"
+        no_cb = f"dep_no:{req_id}" if is_dep else f"wd_no:{req_id}"
+        buttons.append([
+            {"text": f"✅ #{req_id}", "callback_data": ok_cb},
+            {"text": f"❌ #{req_id}", "callback_data": no_cb},
+        ])
+    buttons.append([{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}])
+    return "
+".join(lines), {"inline_keyboard": buttons}
 
 
 def _format_top_players(st: dict) -> str:
     lb = build_real_leaderboard(st, limit=10)
     if not lb:
         return "🏆 <b>Реальных игроков с активностью пока нет.</b>"
-    lines = ["🏆 <b>РЕАЛЬНЫЙ ТОП ИГРОКОВ BOSS ROYAL:</b>\n"]
+    lines = ["🏆 <b>РЕАЛЬНЫЙ ТОП ИГРОКОВ BOSS ROYAL:</b>
+"]
     for idx, item in enumerate(lb, 1):
         lines.append(f"{idx}. <b>{item['nick']}</b> • LVL {item['level']} • {item['balance']} BSK")
-    return "\n".join(lines)
+    return "
+".join(lines)
+
+
+def _apply_site_mode(st: dict, new_mode: str) -> str:
+    st["siteMode"] = new_mode
+    if new_mode == "maintenance":
+        if not st.get("siteNotice") or st.get("siteNotice") == DEFAULT_NOTICE_UPDATING:
+            st["siteNotice"] = DEFAULT_NOTICE_MAINTENANCE
+        return "🔴 <b>Сайт ВЫКЛЮЧЕН!</b>
+Посетители видят экран «Технические неполадки»."
+    if new_mode == "updating":
+        if not st.get("siteNotice") or st.get("siteNotice") == DEFAULT_NOTICE_MAINTENANCE:
+            st["siteNotice"] = DEFAULT_NOTICE_UPDATING
+        return "🛠 <b>Включён РЕЖИМ ОБНОВЛЕНИЯ!</b>
+Посетители видят уведомление о выходе обновления."
+    return "🟢 <b>Сайт ВКЛЮЧЁН!</b>
+Доступ для всех игроков полностью открыт."
 
 
 def process_telegram_updates(st: dict) -> bool:
@@ -270,42 +424,71 @@ def process_telegram_updates(st: dict) -> bool:
         if msg:
             from_user = msg.get("from") or {}
             sender_id = str(from_user.get("id", ""))
-            chat_id = (msg.get("chat") or {}).get("id")
+            chat_id = str((msg.get("chat") or {}).get("id") or "")
             txt = str(msg.get("text") or "").strip()
 
             if sender_id != TG_ADMIN_ID:
                 continue
 
             if chat_id:
+                if chat_id in _awaiting_notice_chats and not txt.startswith("/"):
+                    _awaiting_notice_chats.discard(chat_id)
+                    if txt.lower() not in ("отмена", "cancel"):
+                        st["siteNotice"] = txt[:240]
+                        changed = True
+                        send_admin_panel(chat_id, f"✅ <b>Текст заглушки обновлён:</b>
+<i>«{st['siteNotice']}»</i>")
+                    send_control_dashboard(chat_id, st)
+                    continue
+
                 if txt in ("/start", "/admin", "/menu"):
+                    _awaiting_notice_chats.discard(chat_id)
+                    send_control_dashboard(chat_id, st, ensure_reply_kb=True)
+                elif txt == "🎛 Панель управления":
+                    _awaiting_notice_chats.discard(chat_id)
+                    send_control_dashboard(chat_id, st)
+                elif txt in ("🟢 Включить сайт", "🟢 Сайт: ОТКРЫТ"):
+                    _awaiting_notice_chats.discard(chat_id)
+                    note = _apply_site_mode(st, "open")
+                    changed = True
+                    send_admin_panel(chat_id, note)
+                    send_control_dashboard(chat_id, st)
+                elif txt in ("🔴 Выключить сайт", "🔴 Тех. неполадки"):
+                    _awaiting_notice_chats.discard(chat_id)
+                    note = _apply_site_mode(st, "maintenance")
+                    changed = True
+                    send_admin_panel(chat_id, note)
+                    send_control_dashboard(chat_id, st)
+                elif txt in ("🛠 Режим обновления", "🛠 Обновление сайта"):
+                    _awaiting_notice_chats.discard(chat_id)
+                    note = _apply_site_mode(st, "updating")
+                    changed = True
+                    send_admin_panel(chat_id, note)
+                    send_control_dashboard(chat_id, st)
+                elif txt == "✏️ Текст на сайте":
+                    _awaiting_notice_chats.add(chat_id)
                     send_admin_panel(
                         chat_id,
-                        "👑 <b>Панель управления BOSS ROYAL</b>\n\nДоступ закрыт только для администратора.",
+                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).
+"
+                        "Например: <i>«Обновляем игры и баланс, вернёмся через 10 минут!»</i>
+
+"
+                        "Напишите <code>отмена</code>, чтобы оставить текущий текст.",
                     )
-                elif txt == "🟢 Сайт: ОТКРЫТ":
-                    st["siteMode"] = "open"
-                    changed = True
-                    send_admin_panel(chat_id, "🟢 <b>Сайт BOSS ROYAL открыт для пользователей.</b>")
-                elif txt == "🔴 Тех. неполадки":
-                    st["siteMode"] = "maintenance"
-                    if not st.get("siteNotice"):
-                        st["siteNotice"] = "Произошли технические неполадки. Скоро откроем сайт, пожалуйста, подождите."
-                    changed = True
-                    send_admin_panel(chat_id, "🔴 <b>Включён режим технических неполадок.</b>")
-                elif txt == "🛠 Обновление сайта":
-                    st["siteMode"] = "updating"
-                    changed = True
-                    send_admin_panel(chat_id, "🛠 <b>Сайт закрыт на обновление.</b>")
                 elif txt.startswith("/notice "):
                     new_notice = txt[8:].strip()[:240]
                     if new_notice:
                         st["siteNotice"] = new_notice
                         changed = True
-                        send_admin_panel(chat_id, f"📢 <b>Текст заглушки обновлён:</b>\n<i>{new_notice}</i>")
+                        send_admin_panel(chat_id, f"📢 <b>Текст заглушки обновлён:</b>
+<i>«{new_notice}»</i>")
+                        send_control_dashboard(chat_id, st)
                 elif txt == "📊 Статистика":
                     send_admin_panel(chat_id, _format_stats_summary(st))
-                elif txt == "⏳ Ожидающие заявки":
-                    send_admin_panel(chat_id, _format_pending_orders(st))
+                elif txt in ("⏳ Заявки", "⏳ Ожидающие заявки"):
+                    o_txt, o_kb = _format_pending_orders(st)
+                    send_admin_panel(chat_id, o_txt, inline_markup=o_kb)
                 elif txt == "🏆 Топ игроков":
                     send_admin_panel(chat_id, _format_top_players(st))
             continue
@@ -318,6 +501,9 @@ def process_telegram_updates(st: dict) -> bool:
         sender_id = str(from_user.get("id", ""))
         cq_id = cq.get("id")
         data = str(cq.get("data") or "")
+        msg_obj = cq.get("message") or {}
+        chat_id = str((msg_obj.get("chat") or {}).get("id") or "")
+        msg_id = msg_obj.get("message_id")
 
         if sender_id != TG_ADMIN_ID:
             if cq_id:
@@ -326,7 +512,88 @@ def process_telegram_updates(st: dict) -> bool:
 
         if ":" not in data:
             continue
-        action, req_id = data.split(":", 1)
+        action, arg = data.split(":", 1)
+
+        if action == "site":
+            if arg in ("open", "maintenance", "updating"):
+                _apply_site_mode(st, arg)
+                changed = True
+                toast = {
+                    "open": "🟢 Сайт включён",
+                    "maintenance": "🔴 Сайт выключен (тех. неполадки)",
+                    "updating": "🛠 Включён режим обновления",
+                }[arg]
+                if cq_id:
+                    tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": toast})
+                if chat_id and msg_id:
+                    p_txt, p_kb = _format_control_panel(st)
+                    tg_api_call(
+                        "editMessageText",
+                        {
+                            "chat_id": chat_id,
+                            "message_id": msg_id,
+                            "text": p_txt,
+                            "parse_mode": "HTML",
+                            "reply_markup": p_kb,
+                        },
+                    )
+                continue
+            if arg == "edit_notice":
+                if chat_id:
+                    _awaiting_notice_chats.add(chat_id)
+                if cq_id:
+                    tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Отправьте новый текст сообщением"})
+                if chat_id:
+                    send_admin_panel(
+                        chat_id,
+                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).
+"
+                        "Напишите <code>отмена</code> для отмены.",
+                    )
+                continue
+
+        if action == "panel":
+            if cq_id:
+                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id})
+            if not (chat_id and msg_id):
+                continue
+            if arg == "refresh":
+                p_txt, p_kb = _format_control_panel(st)
+                tg_api_call(
+                    "editMessageText",
+                    {"chat_id": chat_id, "message_id": msg_id, "text": p_txt, "parse_mode": "HTML", "reply_markup": p_kb},
+                )
+            elif arg == "orders":
+                o_txt, o_kb = _format_pending_orders(st)
+                tg_api_call(
+                    "editMessageText",
+                    {"chat_id": chat_id, "message_id": msg_id, "text": o_txt, "parse_mode": "HTML", "reply_markup": o_kb},
+                )
+            elif arg == "stats":
+                tg_api_call(
+                    "editMessageText",
+                    {
+                        "chat_id": chat_id,
+                        "message_id": msg_id,
+                        "text": _format_stats_summary(st),
+                        "parse_mode": "HTML",
+                        "reply_markup": {"inline_keyboard": [[{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}]]},
+                    },
+                )
+            elif arg == "top":
+                tg_api_call(
+                    "editMessageText",
+                    {
+                        "chat_id": chat_id,
+                        "message_id": msg_id,
+                        "text": _format_top_players(st),
+                        "parse_mode": "HTML",
+                        "reply_markup": {"inline_keyboard": [[{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}]]},
+                    },
+                )
+            continue
+
+        req_id = arg
         order = st.get("orders", {}).get(req_id)
         if not order:
             if cq_id:
@@ -371,17 +638,17 @@ def process_telegram_updates(st: dict) -> bool:
         if cq_id:
             tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": note})
 
-        msg_obj = cq.get("message") or {}
-        chat = msg_obj.get("chat") or {}
-        if chat.get("id") and msg_obj.get("message_id"):
+        if chat_id and msg_id:
             old_txt = msg_obj.get("text") or ""
             status_ru = "✅ ПОДТВЕРЖДЕНО" if order["status"] == "done" else "❌ ОТКЛОНЕНО"
             tg_api_call(
                 "editMessageText",
                 {
-                    "chat_id": chat["id"],
-                    "message_id": msg_obj["message_id"],
-                    "text": f"{old_txt}\n\n<b>Статус:</b> {status_ru} ({note})",
+                    "chat_id": chat_id,
+                    "message_id": msg_id,
+                    "text": f"{old_txt}
+
+<b>Статус:</b> {status_ru} ({note})",
                     "parse_mode": "HTML",
                 },
             )
@@ -1099,9 +1366,23 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
         self._send_json(404, {"ok": False, "error": "Unknown endpoint"})
 
 
+def _telegram_poll_loop() -> None:
+    while True:
+        try:
+            with _state_lock:
+                st = load_state()
+                if process_telegram_updates(st):
+                    save_state(st)
+        except Exception:
+            pass
+        time.sleep(1.5)
+
+
 def main() -> None:
     st = load_state()
     save_state(st)
+    tg_thread = threading.Thread(target=_telegram_poll_loop, daemon=True)
+    tg_thread.start()
     server = ThreadingHTTPServer((HOST, PORT), BossRoyalHandler)
     print(f"======== BOSS ROYAL Running on http://{HOST}:{PORT} ========")
     print("(Press CTRL+C to quit)")
