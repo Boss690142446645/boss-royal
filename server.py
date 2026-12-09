@@ -195,9 +195,7 @@ class BossRoyalHandler(BaseHTTPRequestHandler):
                 return
 
             kind = "Пополнение" if req_path == "/api/deposit" else "Вывод"
-            notify_admin(f"Boss Royale — {kind}
-Игрок: {username}
-Сумма: {amount}")
+            notify_admin(f"Boss Royale — {kind}\nИгрок: {username}\nСумма: {amount}")
             self._send_json(200, {"ok": True, "message": f"Заявка на {kind.lower()} ({amount}) отправлена."})
             return
 
