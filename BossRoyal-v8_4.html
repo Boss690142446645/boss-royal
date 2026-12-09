@@ -2516,20 +2516,65 @@
             msgEl.textContent = 'Пароль должен содержать минимум 6 символов.';
             return;
         }
+        if (authMode === 'register' && nick.length < 2) {
+            msgEl.textContent = 'Введите никнейм (минимум 2 символа).';
+            return;
+        }
 
         try {
-            const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-            const resp = await apiPost(endpoint, { email, password: pass, nick, playerId: getCurrentPlayerIdentity() });
+            const primaryEndpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+            const altEndpoint = authMode === 'register' ? '/api/register' : '/api/login';
+            const resolvedNick = nick || email.split('@')[0];
+            const payload = {
+                email,
+                username: email,
+                password: pass,
+                nick: resolvedNick,
+                playerId: getCurrentPlayerIdentity()
+            };
+
+            let resp = null;
+            try {
+                resp = await apiPost(primaryEndpoint, payload);
+            } catch (firstErr) {
+                if (String(firstErr.message || '').includes('404') || String(firstErr.message || '').includes('Маршрут не найден')) {
+                    resp = await apiPost(altEndpoint, payload);
+                } else {
+                    throw firstErr;
+                }
+            }
+
             if (resp.token) setSessionToken(resp.token);
             currentUserEmail = email;
             localStorage.setItem('br_current_user', email);
-            setSavedSessionProfile(resp.user || { email, nick: nick || email.split('@')[0] });
-            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            const normalizedUser = resp.user
+                ? {
+                    email: (resp.user.email || email).toLowerCase(),
+                    nick: resp.user.nick || resp.user.username || resolvedNick
+                  }
+                : { email, nick: resolvedNick };
+
+            setSavedSessionProfile(normalizedUser);
+            const users = getUsersMap();
+            users[email] = {
+                ...(users[email] || {}),
+                email,
+                nick: normalizedUser.nick,
+                balance: typeof resp.balance === 'number' ? resp.balance : (resp.user && typeof resp.user.balance === 'number' ? resp.user.balance : state.balance),
+                welcomeClaimed: typeof resp.welcomeClaimed === 'boolean' ? resp.welcomeClaimed : state.welcomeClaimed,
+                totalDepositedBsk: typeof resp.totalDepositedBsk === 'number' ? resp.totalDepositedBsk : state.totalDepositedBsk,
+                rounds: typeof resp.rounds === 'number' ? resp.rounds : state.rounds,
+                wins: typeof resp.wins === 'number' ? resp.wins : state.wins
+            };
+            saveUsersMap(users);
+
+            if (typeof users[email].balance === 'number') state.balance = users[email].balance;
             if (typeof resp.welcomeClaimed === 'boolean') state.welcomeClaimed = resp.welcomeClaimed;
             if (typeof resp.totalDepositedBsk === 'number') state.totalDepositedBsk = resp.totalDepositedBsk;
             if (typeof resp.rounds === 'number') state.rounds = resp.rounds;
             if (typeof resp.wins === 'number') state.wins = resp.wins;
-            updateAuthUI(resp.user || { email, nick: nick || email.split('@')[0] });
+
+            updateAuthUI(normalizedUser);
             syncUI();
             await syncFromBackend();
             closeModal('auth-modal');
@@ -2952,7 +2997,13 @@
                 cache: 'no-store',
                 headers: tok ? { 'X-Session-Token': tok } : {}
             });
-            if (!res.ok) return;
+            if (!res.ok) {
+                const prof = getSavedSessionProfile();
+                if (prof && prof.email) {
+                    updateAuthUI(prof);
+                }
+                return;
+            }
             const data = await res.json();
             if (!data || !data.ok) return;
 
@@ -3098,7 +3149,7 @@
         if (!rawSender || rawSender.length < 2) {
             box.style.borderStyle = 'solid';
             title.textContent = '⚠️ Обязательное поле';
-            txt.innerHTML = `<span style="color: var(--danger);">Обязательно введите ваш ник, @username или комментарий к переводу, чтобы в боте было всё указано!</span>`;
+            txt.innerHTML = `<span style="color: var(--danger);">Укажите ваш ник, @username или комментарий к переводу, чтобы мы могли быстро найти ваш платёж и начислить BSK.</span>`;
             document.getElementById('deposit-sender-input').focus();
             return;
         }
