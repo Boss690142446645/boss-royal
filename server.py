@@ -193,22 +193,13 @@ def _format_control_panel(st: dict) -> tuple[str, dict]:
     )
 
     text = (
-        f"👑 <b>ПАНЕЛЬ УПРАВЛЕНИЯ BOSS ROYAL</b>
-"
-        f"━━━━━━━━━━━━━━━━━━━━
-"
-        f"🌐 <b>Статус сайта:</b> {_site_mode_badge(mode)}
-"
-        f"💬 <b>Сообщение на заглушке:</b>
-<i>«{notice}»</i>
-"
-        f"━━━━━━━━━━━━━━━━━━━━
-"
-        f"🟢 <b>Онлайн сейчас:</b> {online_cnt} • 👥 <b>Аккаунтов:</b> {users_cnt} • 🎮 <b>Профилей:</b> {players_cnt}
-"
-        f"⏳ <b>Ожидающих заявок:</b> {pending_cnt}
-
-"
+        f"👑 <b>ПАНЕЛЬ УПРАВЛЕНИЯ BOSS ROYAL</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🌐 <b>Статус сайта:</b> {_site_mode_badge(mode)}\n"
+        f"💬 <b>Сообщение на заглушке:</b>\n<i>«{notice}»</i>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🟢 <b>Онлайн сейчас:</b> {online_cnt} • 👥 <b>Аккаунтов:</b> {users_cnt} • 🎮 <b>Профилей:</b> {players_cnt}\n"
+        f"⏳ <b>Ожидающих заявок:</b> {pending_cnt}\n\n"
         f"Выберите действие кнопками ниже:"
     )
 
@@ -274,34 +265,22 @@ def send_admin_order_message(order: dict) -> None:
     req_id = order["reqId"]
     if order["type"] == "deposit":
         text = (
-            f"💰 <b>НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{req_id}</b>
-
-"
-            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>
-"
-            f"💬 <b>Контакт / TG:</b> {order['senderNote']}
-"
-            f"💵 <b>Оплата:</b> {order['payDesc']}
-"
-            f"📍 <b>Реквизит:</b> <code>{order['targetAddr']}</code>
-"
+            f"💰 <b>НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{req_id}</b>\n\n"
+            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
+            f"💬 <b>Контакт / TG:</b> {order['senderNote']}\n"
+            f"💵 <b>Оплата:</b> {order['payDesc']}\n"
+            f"📍 <b>Реквизит:</b> <code>{order['targetAddr']}</code>\n"
             f"🪙 <b>Начислить:</b> <b>{order['coins']} BSK</b>"
         )
         approve_cb = f"dep_ok:{req_id}"
         reject_cb = f"dep_no:{req_id}"
     else:
         text = (
-            f"📤 <b>ЗАЯВКА НА ВЫВОД СРЕДСТВ #{req_id}</b>
-
-"
-            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>
-"
-            f"🪙 <b>Списано:</b> <b>{order['coins']} BSK</b>
-"
-            f"💸 <b>К выплате (после 5%):</b> <b>{order['payoutStr']}</b>
-"
-            f"👛 <b>Кошелёк / Сеть:</b> {order['network']}
-"
+            f"📤 <b>ЗАЯВКА НА ВЫВОД СРЕДСТВ #{req_id}</b>\n\n"
+            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
+            f"🪙 <b>Списано:</b> <b>{order['coins']} BSK</b>\n"
+            f"💸 <b>К выплате (после 5%):</b> <b>{order['payoutStr']}</b>\n"
+            f"👛 <b>Кошелёк / Сеть:</b> {order['network']}\n"
             f"📍 <b>Адрес:</b> <code>{order['address']}</code>"
         )
         approve_cb = f"wd_ok:{req_id}"
@@ -332,18 +311,12 @@ def _format_stats_summary(st: dict) -> str:
     pending_orders = [o for o in st.get("orders", {}).values() if o.get("status") == "pending"]
     mode = st.get("siteMode", "open")
     return (
-        f"📊 <b>СТАТИСТИКА BOSS ROYAL</b>
-"
-        f"━━━━━━━━━━━━━━━━━━━━
-"
-        f"🌐 <b>Режим сайта:</b> {_site_mode_badge(mode)}
-"
-        f"👥 <b>Зарегистрировано аккаунтов:</b> {users_cnt}
-"
-        f"🎮 <b>Профилей в базе:</b> {len(players)}
-"
-        f"🪙 <b>Суммарный баланс BSK:</b> {total_bal}
-"
+        f"📊 <b>СТАТИСТИКА BOSS ROYAL</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🌐 <b>Режим сайта:</b> {_site_mode_badge(mode)}\n"
+        f"👥 <b>Зарегистрировано аккаунтов:</b> {users_cnt}\n"
+        f"🎮 <b>Профилей в базе:</b> {len(players)}\n"
+        f"🪙 <b>Суммарный баланс BSK:</b> {total_bal}\n"
         f"⏳ <b>Ожидающих заявок:</b> {len(pending_orders)}"
     )
 
@@ -354,8 +327,7 @@ def _format_pending_orders(st: dict) -> tuple[str, dict | None]:
         return "⏳ <b>Ожидающих заявок нет.</b>", {
             "inline_keyboard": [[{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}]]
         }
-    lines = ["⏳ <b>ОЖИДАЮЩИЕ ЗАЯВКИ:</b>
-"]
+    lines = ["⏳ <b>ОЖИДАЮЩИЕ ЗАЯВКИ:</b>\n"]
     buttons = []
     for o in pending[-10:]:
         req_id = o.get("reqId")
@@ -369,20 +341,17 @@ def _format_pending_orders(st: dict) -> tuple[str, dict | None]:
             {"text": f"❌ #{req_id}", "callback_data": no_cb},
         ])
     buttons.append([{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}])
-    return "
-".join(lines), {"inline_keyboard": buttons}
+    return "\n".join(lines), {"inline_keyboard": buttons}
 
 
 def _format_top_players(st: dict) -> str:
     lb = build_real_leaderboard(st, limit=10)
     if not lb:
         return "🏆 <b>Реальных игроков с активностью пока нет.</b>"
-    lines = ["🏆 <b>РЕАЛЬНЫЙ ТОП ИГРОКОВ BOSS ROYAL:</b>
-"]
+    lines = ["🏆 <b>РЕАЛЬНЫЙ ТОП ИГРОКОВ BOSS ROYAL:</b>\n"]
     for idx, item in enumerate(lb, 1):
         lines.append(f"{idx}. <b>{item['nick']}</b> • LVL {item['level']} • {item['balance']} BSK")
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 def _apply_site_mode(st: dict, new_mode: str) -> str:
@@ -390,15 +359,12 @@ def _apply_site_mode(st: dict, new_mode: str) -> str:
     if new_mode == "maintenance":
         if not st.get("siteNotice") or st.get("siteNotice") == DEFAULT_NOTICE_UPDATING:
             st["siteNotice"] = DEFAULT_NOTICE_MAINTENANCE
-        return "🔴 <b>Сайт ВЫКЛЮЧЕН!</b>
-Посетители видят экран «Технические неполадки»."
+        return "🔴 <b>Сайт ВЫКЛЮЧЕН!</b>\nПосетители видят экран «Технические неполадки»."
     if new_mode == "updating":
         if not st.get("siteNotice") or st.get("siteNotice") == DEFAULT_NOTICE_MAINTENANCE:
             st["siteNotice"] = DEFAULT_NOTICE_UPDATING
-        return "🛠 <b>Включён РЕЖИМ ОБНОВЛЕНИЯ!</b>
-Посетители видят уведомление о выходе обновления."
-    return "🟢 <b>Сайт ВКЛЮЧЁН!</b>
-Доступ для всех игроков полностью открыт."
+        return "🛠 <b>Включён РЕЖИМ ОБНОВЛЕНИЯ!</b>\nПосетители видят уведомление о выходе обновления."
+    return "🟢 <b>Сайт ВКЛЮЧЁН!</b>\nДоступ для всех игроков полностью открыт."
 
 
 def process_telegram_updates(st: dict) -> bool:
@@ -436,8 +402,7 @@ def process_telegram_updates(st: dict) -> bool:
                     if txt.lower() not in ("отмена", "cancel"):
                         st["siteNotice"] = txt[:240]
                         changed = True
-                        send_admin_panel(chat_id, f"✅ <b>Текст заглушки обновлён:</b>
-<i>«{st['siteNotice']}»</i>")
+                        send_admin_panel(chat_id, f"✅ <b>Текст заглушки обновлён:</b>\n<i>«{st['siteNotice']}»</i>")
                     send_control_dashboard(chat_id, st)
                     continue
 
@@ -469,11 +434,8 @@ def process_telegram_updates(st: dict) -> bool:
                     _awaiting_notice_chats.add(chat_id)
                     send_admin_panel(
                         chat_id,
-                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).
-"
-                        "Например: <i>«Обновляем игры и баланс, вернёмся через 10 минут!»</i>
-
-"
+                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).\n"
+                        "Например: <i>«Обновляем игры и баланс, вернёмся через 10 минут!»</i>\n\n"
                         "Напишите <code>отмена</code>, чтобы оставить текущий текст.",
                     )
                 elif txt.startswith("/notice "):
@@ -481,8 +443,7 @@ def process_telegram_updates(st: dict) -> bool:
                     if new_notice:
                         st["siteNotice"] = new_notice
                         changed = True
-                        send_admin_panel(chat_id, f"📢 <b>Текст заглушки обновлён:</b>
-<i>«{new_notice}»</i>")
+                        send_admin_panel(chat_id, f"📢 <b>Текст заглушки обновлён:</b>\n<i>«{new_notice}»</i>")
                         send_control_dashboard(chat_id, st)
                 elif txt == "📊 Статистика":
                     send_admin_panel(chat_id, _format_stats_summary(st))
@@ -546,8 +507,7 @@ def process_telegram_updates(st: dict) -> bool:
                 if chat_id:
                     send_admin_panel(
                         chat_id,
-                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).
-"
+                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).\n"
                         "Напишите <code>отмена</code> для отмены.",
                     )
                 continue
@@ -646,9 +606,7 @@ def process_telegram_updates(st: dict) -> bool:
                 {
                     "chat_id": chat_id,
                     "message_id": msg_id,
-                    "text": f"{old_txt}
-
-<b>Статус:</b> {status_ru} ({note})",
+                    "text": f"{old_txt}\n\n<b>Статус:</b> {status_ru} ({note})",
                     "parse_mode": "HTML",
                 },
             )
