@@ -2441,7 +2441,7 @@
             const users = getUsersMap();
             const u = users[currentUserEmail];
             if (u) {
-                const uClaimed = Boolean(u.welcomeClaimed) || (localStorage.getItem(WELCOME_CLAIMED_STORAGE_KEY) === '1');
+                const uClaimed = Boolean(u.welcomeClaimed) || (localStorage.getItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase()) === '1');
                 state = {
                     balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(u.balance) || 0)),
                     welcomeClaimed: uClaimed,
@@ -2479,7 +2479,7 @@
             }
         } catch {}
         try {
-            if (localStorage.getItem(WELCOME_CLAIMED_STORAGE_KEY) === '1') {
+            if (localStorage.getItem(getWelcomeScopeKey()) === '1') {
                 state.welcomeClaimed = true;
             }
         } catch {}
@@ -2608,6 +2608,9 @@
 
             state.balance = mergedBalance;
             state.welcomeClaimed = mergedWelcome;
+            if (mergedWelcome) {
+                try { localStorage.setItem('br_welcome_claimed_user_' + email, '1'); } catch {}
+            }
             state.totalDepositedBsk = mergedDep;
             state.rounds = mergedRounds;
             state.wins = mergedWins;
@@ -2662,26 +2665,35 @@
         return Math.floor(state.totalDepositedBsk / 500) + 1;
     }
 
-    const WELCOME_CLAIMED_STORAGE_KEY = 'br_welcome_claimed_v1';
+    function getWelcomeScopeKey() {
+        if (currentUserEmail) {
+            return 'br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase();
+        }
+        let gid = '';
+        try {
+            gid = localStorage.getItem('br_guest_uid') || '';
+        } catch {}
+        return 'br_welcome_claimed_guest_' + (gid || 'default');
+    }
 
     function isWelcomeClaimedLocal() {
         if (state && state.welcomeClaimed) return true;
-        try {
-            if (localStorage.getItem(WELCOME_CLAIMED_STORAGE_KEY) === '1') return true;
-        } catch {}
         if (currentUserEmail) {
             try {
                 const users = getUsersMap();
                 if (users[currentUserEmail] && users[currentUserEmail].welcomeClaimed) return true;
             } catch {}
         }
+        try {
+            if (localStorage.getItem(getWelcomeScopeKey()) === '1') return true;
+        } catch {}
         return false;
     }
 
     function markWelcomeClaimedLocal() {
         state.welcomeClaimed = true;
         try {
-            localStorage.setItem(WELCOME_CLAIMED_STORAGE_KEY, '1');
+            localStorage.setItem(getWelcomeScopeKey(), '1');
         } catch {}
         if (currentUserEmail) {
             try {
