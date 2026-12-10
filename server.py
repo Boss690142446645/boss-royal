@@ -719,8 +719,14 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
             old_pl["email"] = email
             old_pl["nick"] = nick
 
+    merged_welcome = bool(user.get("welcomeClaimed")) or bool(pl_canon.get("welcomeClaimed"))
+    if player_id and player_id in st.get("players", {}):
+        merged_welcome = merged_welcome or bool(st["players"][player_id].get("welcomeClaimed"))
+    user["welcomeClaimed"] = merged_welcome
+    pl_canon["welcomeClaimed"] = merged_welcome
+    if player_id and player_id in st.get("players", {}):
+        st["players"][player_id]["welcomeClaimed"] = merged_welcome
     pl_canon["balance"] = min(MAX_BALANCE, max(0, int(user.get("balance", pl_canon.get("balance", 0)))))
-    pl_canon["welcomeClaimed"] = bool(user.get("welcomeClaimed", pl_canon.get("welcomeClaimed", False)))
     pl_canon["totalDepositedBsk"] = max(0, int(user.get("totalDepositedBsk", pl_canon.get("totalDepositedBsk", 0))))
     pl_canon["rounds"] = max(0, int(user.get("rounds", pl_canon.get("rounds", 0))))
     pl_canon["wins"] = max(0, int(user.get("wins", pl_canon.get("wins", 0))))
@@ -996,7 +1002,20 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             pl = _sync_player_with_user(st, player_id, session_user)
 
         if path == "/api/bonus/welcome":
-            if pl.get("welcomeClaimed"):
+            user_obj = session_user
+            if not user_obj and pl.get("email") and pl["email"] in st.get("users", {}):
+                user_obj = st["users"][pl["email"]]
+            if not user_obj and "(" in player_id and player_id.endswith(")"):
+                maybe_email = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
+                if maybe_email in st.get("users", {}):
+                    user_obj = st["users"][maybe_email]
+
+            already = bool(pl.get("welcomeClaimed")) or bool(user_obj and user_obj.get("welcomeClaimed"))
+            if already:
+                pl["welcomeClaimed"] = True
+                if user_obj:
+                    user_obj["welcomeClaimed"] = True
+                    pl = _sync_player_with_user(st, player_id, user_obj)
                 save_state(st)
                 return 200, {
                     "ok": True,
@@ -1004,12 +1023,13 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                     "welcomeClaimed": True,
                     "balance": int(pl.get("balance", 0)),
                 }
+
             pl["welcomeClaimed"] = True
             pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + 50)
-            if pl.get("email") and pl["email"] in st.get("users", {}):
-                u = st["users"][pl["email"]]
-                u["welcomeClaimed"] = True
-                u["balance"] = pl["balance"]
+            if user_obj:
+                user_obj["welcomeClaimed"] = True
+                user_obj["balance"] = pl["balance"]
+                pl = _sync_player_with_user(st, player_id, user_obj)
             save_state(st)
             return 200, {
                 "ok": True,

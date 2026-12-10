@@ -2670,7 +2670,9 @@
             const users = getUsersMap();
             const u = users[currentUserEmail];
             if (u) {
-                const uClaimed = Boolean(u.welcomeClaimed) || (localStorage.getItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase()) === '1');
+                const uClaimed = Boolean(u.welcomeClaimed)
+                    || (localStorage.getItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase()) === '1')
+                    || (localStorage.getItem(getWelcomeScopeKey()) === '1');
                 state = {
                     balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(u.balance) || 0)),
                     welcomeClaimed: uClaimed,
@@ -3421,12 +3423,14 @@
                 if (typeof data.wins === 'number') state.wins = data.wins;
                 if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = data.totalDepositedBsk;
                 if (typeof data.welcomeClaimed === 'boolean') {
-                    state.welcomeClaimed = Boolean(data.welcomeClaimed);
+                    const nextWelcome = Boolean(data.welcomeClaimed) || isWelcomeClaimedLocal();
+                    state.welcomeClaimed = nextWelcome;
                     try {
-                        if (data.welcomeClaimed) {
+                        if (nextWelcome) {
                             localStorage.setItem(getWelcomeScopeKey(), '1');
-                        } else {
-                            localStorage.removeItem(getWelcomeScopeKey());
+                            if (currentUserEmail) {
+                                localStorage.setItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase(), '1');
+                            }
                         }
                     } catch {}
                 }
