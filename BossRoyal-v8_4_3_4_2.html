@@ -2384,6 +2384,7 @@
             <div id="auth-logged-in-view" style="display: none;">
                 <div class="info-list" style="margin-bottom: 16px;">
                     <p>Игрок: <strong id="prof-nick">-</strong></p>
+                    <p>Почта: <strong id="prof-email">-</strong></p>
                     <p>Уровень аккаунта: <strong id="prof-lvl" style="color: var(--accent);">LVL 1</strong></p>
                     <p>Всего пополнено: <strong id="prof-dep">0 BSK</strong></p>
                     <p>Сыграно игр: <strong id="prof-games">0</strong></p>
@@ -2880,7 +2881,11 @@
             sideLbl.textContent = userObj.nick;
             heroBtn.textContent = `👤 ${userObj.nick}`;
             document.getElementById('prof-nick').textContent = userObj.nick;
-            const profEmailEl = document.getElementById('prof-email'); if (profEmailEl) profEmailEl.textContent = userObj.email;
+            const profEmailEl = document.getElementById('prof-email');
+            if (profEmailEl) {
+                const emailVal = userObj.email || currentUserEmail || '';
+                profEmailEl.textContent = emailVal || '-';
+            }
             document.getElementById('prof-lvl').textContent = `LVL ${getAccountLevel()}`;
             document.getElementById('prof-dep').textContent = `${state.totalDepositedBsk} BSK`;
             document.getElementById('prof-games').textContent = state.rounds;
