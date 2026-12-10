@@ -2880,7 +2880,7 @@
             sideLbl.textContent = userObj.nick;
             heroBtn.textContent = `👤 ${userObj.nick}`;
             document.getElementById('prof-nick').textContent = userObj.nick;
-            document.getElementById('prof-email').textContent = userObj.email;
+            const profEmailEl = document.getElementById('prof-email'); if (profEmailEl) profEmailEl.textContent = userObj.email;
             document.getElementById('prof-lvl').textContent = `LVL ${getAccountLevel()}`;
             document.getElementById('prof-dep').textContent = `${state.totalDepositedBsk} BSK`;
             document.getElementById('prof-games').textContent = state.rounds;
