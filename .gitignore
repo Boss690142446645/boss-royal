@@ -3,3 +3,7 @@
 !.env.example
 bossroyal_server_state.json*
 __pycache__/
+*.log
+.env
+stop_bossroyal.bat
+start_bossroyal_silent.vbs
