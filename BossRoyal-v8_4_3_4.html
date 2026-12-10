@@ -2384,7 +2384,6 @@
             <div id="auth-logged-in-view" style="display: none;">
                 <div class="info-list" style="margin-bottom: 16px;">
                     <p>Игрок: <strong id="prof-nick">-</strong></p>
-                    <p>Почта: <strong id="prof-email">-</strong></p>
                     <p>Уровень аккаунта: <strong id="prof-lvl" style="color: var(--accent);">LVL 1</strong></p>
                     <p>Всего пополнено: <strong id="prof-dep">0 BSK</strong></p>
                     <p>Сыграно игр: <strong id="prof-games">0</strong></p>
@@ -2994,7 +2993,9 @@
         { title: "2. Фон Казино #2", candidates: ["casino_2.m4a"] },
         { title: "3. Фон Казино #3", candidates: ["casino_3.mp3.mp3", "casino_3.mp3"] },
         { title: "4. Фон Казино #4", candidates: ["casino_4.mp3"] },
-        { title: "5. Фон Казино #5", candidates: ["casino_5.mp3"] }
+        { title: "5. Фон Казино #5", candidates: ["casino_5.mp3"] },
+        { title: "6. Фон Казино #6", candidates: ["casino_6.mp3"] },
+        { title: "7. Фон Казино #7", candidates: ["casino_7.mp3"] }
     ];
 
     let sfxEnabled = true;
@@ -4346,13 +4347,13 @@
             document.getElementById('crash-status').textContent = 'Ракета летит! Успейте забрать выигрыш';
             drawCrashGraph(1.0, false);
 
-            const tickMs = 45;
+            const tickMs = 95;
             crashTimer = setInterval(async () => {
                 if (!crashRunning) {
                     clearInterval(crashTimer);
                     return;
                 }
-                crashMult = Number((crashMult + 0.03 + crashMult * 0.012).toFixed(2));
+                crashMult = Number((crashMult + 0.012 + crashMult * 0.005).toFixed(2));
                 multEl.textContent = crashMult.toFixed(2) + 'x';
                 drawCrashGraph(crashMult, false);
 
