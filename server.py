@@ -18,7 +18,13 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("BR_DATA_DIR") or BASE_DIR)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
-HTML_FILE = BASE_DIR / "BossRoyal-v8_4_3.html"
+HTML_CANDIDATES = [
+    BASE_DIR / "BossRoyal-v8_4_3_4_2.html",
+    BASE_DIR / "BossRoyal-v8_4_3_4.html",
+    BASE_DIR / "BossRoyal-v8_4_3.html",
+    BASE_DIR / "BossRoyal-v8_4.html",
+]
+HTML_FILE = next((p for p in HTML_CANDIDATES if p.exists()), HTML_CANDIDATES[0])
 FALLBACK_HTML_FILE = BASE_DIR / "BossRoyal-v8_4.html"
 FAVICON_FILE = BASE_DIR / "favicon.png"
 
@@ -678,7 +684,29 @@ def _resolve_session_user(st: dict, token: str | None) -> dict | None:
     email = str(entry.get("email") or "").strip().lower()
     if not email:
         return None
-    return st.get("users", {}).get(email)
+    u = st.get("users", {}).get(email)
+    if u:
+        return u
+    # If user record was reset or missing in st["users"], recreate minimal linked account from player profile if present
+    for pl in st.get("players", {}).values():
+        if isinstance(pl, dict) and str(pl.get("email") or "").strip().lower() == email:
+            nick = str(pl.get("nick") or email.split("@")[0]).strip()[:24] or email.split("@")[0]
+            salt = secrets.token_hex(16)
+            u_new = {
+                "email": email,
+                "nick": nick,
+                "salt": salt,
+                "pwHash": _hash_password(secrets.token_urlsafe(16), salt),
+                "balance": min(MAX_BALANCE, max(0, int(pl.get("balance", 0)))),
+                "welcomeClaimed": bool(pl.get("welcomeClaimed", False)),
+                "totalDepositedBsk": max(0, int(pl.get("totalDepositedBsk", 0))),
+                "rounds": max(0, int(pl.get("rounds", 0))),
+                "wins": max(0, int(pl.get("wins", 0))),
+                "createdAt": int(_now()),
+            }
+            st.setdefault("users", {})[email] = u_new
+            return u_new
+    return None
 
 
 def _issue_session_token(st: dict, email: str) -> str:
@@ -1544,6 +1572,10 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
         if path == "/api/sync":
             player_id = str((query_params.get("playerId") or ["Guest_anon"])[0]).strip()[:80]
             session_user = _resolve_session_user(st, req_token)
+            if not session_user and "(" in player_id and player_id.endswith(")"):
+                cand_email = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
+                if cand_email and cand_email in st.get("users", {}):
+                    session_user = st["users"][cand_email]
             if session_user and (not player_id or player_id.startswith("Guest_")):
                 player_id = f"{session_user['nick']} ({session_user['email']})"
 

@@ -2668,6 +2668,7 @@
         if (currentUserEmail) {
             const users = getUsersMap();
             const u = users[currentUserEmail];
+            const cachedProfile = getSavedSessionProfile();
             if (u) {
                 const uClaimed = Boolean(u.welcomeClaimed)
                     || (localStorage.getItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase()) === '1')
@@ -2679,10 +2680,12 @@
                     rounds: Number(u.rounds) || 0,
                     wins: Number(u.wins) || 0
                 };
-                updateAuthUI(u);
+                updateAuthUI({
+                    email: currentUserEmail,
+                    nick: (cachedProfile && cachedProfile.email === currentUserEmail && cachedProfile.nick) || u.nick || currentUserEmail.split('@')[0]
+                });
                 return;
             }
-            const cachedProfile = getSavedSessionProfile();
             if (cachedProfile && cachedProfile.email === currentUserEmail) {
                 updateAuthUI(cachedProfile);
                 return;
@@ -3417,6 +3420,11 @@
                 };
                 saveUsersMap(users);
                 updateAuthUI(data.user);
+            } else if (!data.authenticated) {
+                const cachedProfile = getSavedSessionProfile();
+                if (currentUserEmail && cachedProfile && cachedProfile.email === currentUserEmail) {
+                    updateAuthUI(cachedProfile);
+                }
             }
             if (typeof data.balance === 'number') {
                 state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
