@@ -37,7 +37,7 @@ WITHDRAW_FEE_RATE = 0.05
 RED_NUMBERS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 
 RATE_LIMIT_WINDOW = 10.0
-RATE_LIMIT_MAX = 40
+RATE_LIMIT_MAX = 60
 _rate_buckets: dict[str, list[float]] = {}
 
 LOGIN_FAIL_WINDOW = 300.0
@@ -46,7 +46,7 @@ LOGIN_LOCK_SECONDS = 120.0
 _login_failures: dict[str, list[float]] = {}
 _login_locks: dict[str, float] = {}
 
-ORDER_COOLDOWN_SECONDS = 25.0
+ORDER_COOLDOWN_SECONDS = 15.0
 _last_order_ts: dict[str, float] = {}
 
 
@@ -75,6 +75,7 @@ def _record_login_failure(key: str) -> int:
 def _clear_login_failures(key: str) -> None:
     _login_failures.pop(key, None)
     _login_locks.pop(key, None)
+
 
 _state_lock = threading.RLock()
 _awaiting_notice_chats: set[str] = set()
@@ -669,7 +670,6 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
         rounds = max(0, int(p.get("rounds", 0)))
         wins = max(0, int(p.get("wins", 0)))
         dep = max(0, int(p.get("totalDepositedBsk", 0)))
-        # Only real players who actually played at least 1 round or deposited BSK appear
         if rounds <= 0 and dep <= 0:
             continue
         raw_nick = str(p.get("nick") or "").strip()
@@ -709,7 +709,6 @@ def resolve_session(st: dict, token: str | None, fallback_player_id: str | None 
             email = t_info.get("email")
             user_obj = st.get("users", {}).get(email) if email else None
             return pid, user_obj, player
-        # Token provided but invalid/expired: fall back to safe guest ID without trusting arbitrary playerId
         fallback_player_id = None
 
     pid = (fallback_player_id or "").strip()[:64]
@@ -949,7 +948,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                 carried_balance = cli_bal
             carried_balance = min(MAX_BALANCE, max(0, carried_balance))
 
-            carried_welcome = any(bool(p.get("welcomeClaimed", False)) for p in sources) or bool(body.get("clientWelcomeClaimed"))
+            carried_welcome = any(bool(p.get("welcomeClaimed", False)) for p in sources)
             carried_dep = max([0] + [int(p.get("totalDepositedBsk", 0)) for p in sources])
             carried_rounds = max([0] + [int(p.get("rounds", 0)) for p in sources])
             carried_wins = max([0] + [int(p.get("wins", 0)) for p in sources])
@@ -1041,6 +1040,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                 },
             )
             return
+
         if path in ("/api/register", "/api/login"):
             mapped_body = dict(body)
             if not mapped_body.get("email") and mapped_body.get("username"):
@@ -1050,7 +1050,6 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                 mapped_body["nick"] = str(mapped_body.get("username") or mapped_body.get("email", "Player").split("@")[0]).strip()[:20]
             body = mapped_body
             path = "/api/auth/register" if req_path_orig == "/api/register" else "/api/auth/login"
-
 
         if path == "/api/bonus/welcome":
             linked_email = str(player.get("email") or (user_obj.get("email") if isinstance(user_obj, dict) else "") or "").strip().lower()
@@ -1072,7 +1071,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
                 linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player["balance"])))
                 player["balance"] = linked_player["balance"]
             save_state(st)
-            self._send_json(200, {"ok": True, "balance": int(player["balance"]), "welcomeClaimed": True})
+            self._send_json(200, {"ok": True, "alreadyClaimed": False, "balance": int(player["balance"]), "welcomeClaimed": True})
             return
 
         if path == "/api/orders/deposit":
@@ -1404,7 +1403,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             target_crash = _generate_crash_point()
             _active_crash[pid] = {"bet": stake, "targetCrash": target_crash, "autoMult": auto_mult, "startedAt": _now(), "cashed": False}
             save_state(st)
-            self._send_json(200, {"ok": True, "balance": player["balance"]})
+            self._send_json(200, {"ok": True, "plannedMax": target_crash, "balance": player["balance"]})
             return
 
         if path == "/api/games/crash/finish":
