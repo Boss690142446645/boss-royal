@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>BOSS ROYAL — VIP Gaming & Cases Platform</title>
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png?v=4">
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png?v=4">
-    <link rel="apple-touch-icon" href="/favicon.png?v=4">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png?v=5">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png?v=5">
+    <link rel="apple-touch-icon" href="/favicon.png?v=5">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -1627,7 +1627,7 @@
     <aside>
         <div>
             <div class="brand" onclick="switchView('lobby')">
-                <img src="/favicon.png?v=4" alt="BOSS ROYAL" style="width:32px;height:32px;border-radius:9px;border:1px solid rgba(245,185,66,0.45);object-fit:cover;" onerror="handleImgFallback(this)">
+                <img src="/favicon.png?v=5" alt="BOSS ROYAL" style="width:32px;height:32px;border-radius:9px;border:1px solid rgba(245,185,66,0.45);object-fit:cover;" onerror="handleImgFallback(this)">
                 BOSS<span>ROYAL</span>
             </div>
 
@@ -1694,7 +1694,7 @@
     <div class="app-wrapper">
         <header>
             <div class="header-left">
-                <div class="mobile-brand" onclick="switchView('lobby')"><img src="/favicon.png?v=4" alt="BOSS ROYAL" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;" onerror="handleImgFallback(this)">BOSS<span>ROYAL</span></div>
+                <div class="mobile-brand" onclick="switchView('lobby')"><img src="/favicon.png?v=5" alt="BOSS ROYAL" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;" onerror="handleImgFallback(this)">BOSS<span>ROYAL</span></div>
 
                 <div class="online-pill">
                     <span class="pulse-dot"></span>
@@ -2510,7 +2510,7 @@
 
     <div id="site-maintenance-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,10,15,0.97);backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:24px;text-align:center;">
         <div style="max-width:440px;background:#131a25;border:1px solid rgba(245,185,66,0.35);border-radius:22px;padding:30px 24px;">
-            <img src="/favicon.png?v=4" alt="BOSS ROYAL" style="width:78px;height:78px;border-radius:18px;margin-bottom:14px;object-fit:cover;" onerror="handleImgFallback(this)">
+            <img src="/favicon.png?v=5" alt="BOSS ROYAL" style="width:78px;height:78px;border-radius:18px;margin-bottom:14px;object-fit:cover;" onerror="handleImgFallback(this)">
             <h2 id="maint-title" style="color:#f5b942;margin-bottom:10px;">Технические неполадки</h2>
             <p id="maint-text" style="color:#cbd5e1;font-size:0.9rem;line-height:1.55;margin-bottom:16px;">Скоро откроем BOSS ROYAL, произошли тех. неполадки.</p>
             <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(245,185,66,0.14);color:#fbbf24;font-size:0.76rem;font-weight:800;">BOSS ROYAL • STATUS</span>
@@ -3371,7 +3371,14 @@
         return data;
     }
 
-    async function syncFromBackend() {
+    function sanitizePublicNick(rawNick) {
+            let txt = String(rawNick || 'Player').trim();
+            txt = txt.replace(/\s*\([^)]*@[^)]*\)/g, '').trim();
+            if (txt.includes('@')) txt = txt.split('@')[0].trim();
+            return txt.slice(0, 24) || 'Player';
+        }
+
+        async function syncFromBackend() {
         try {
             const playerId = getCurrentPlayerIdentity();
             const base = String(BACKEND_URL || '').replace(/\/+$/, '');

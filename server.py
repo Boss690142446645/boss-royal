@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import re
 import math
 import os
 import random
@@ -146,20 +147,6 @@ def _load_state_unlocked() -> dict:
             base["siteMode"] = "open"
         return base
     except Exception:
-        bak = STATE_FILE.with_name(f"{STATE_FILE.name}.bak")
-        if bak.exists():
-            try:
-                raw_bak = json.loads(bak.read_text(encoding="utf-8"))
-                if isinstance(raw_bak, dict):
-                    base = _default_state()
-                    base.update(raw_bak)
-                    if not base.get("secretKey"):
-                        base["secretKey"] = secrets.token_hex(32)
-                    if base.get("siteMode") not in ("open", "maintenance", "updating"):
-                        base["siteMode"] = "open"
-                    return base
-            except Exception:
-                pass
         return _default_state()
 
 
@@ -211,10 +198,22 @@ DEFAULT_NOTICE_UPDATING = "На сайте устанавливается нов
 def admin_keyboard() -> dict:
     return {
         "keyboard": [
-            [{"text": "🟢 Включить сайт"}, {"text": "🔴 Выключить сайт"}],
-            [{"text": "🛠 Режим обновления"}, {"text": "✏️ Текст на сайте"}],
-            [{"text": "🎛 Панель управления"}, {"text": "📊 Статистика"}],
-            [{"text": "⏳ Заявки"}, {"text": "🏆 Топ игроков"}],
+            [
+                {"text": "🟢 Включить сайт"},
+                {"text": "🔴 Выключить сайт"},
+            ],
+            [
+                {"text": "🛠 Режим обновления"},
+                {"text": "✏️ Текст на сайте"},
+            ],
+            [
+                {"text": "🎛 Панель управления"},
+                {"text": "📊 Статистика"},
+            ],
+            [
+                {"text": "⏳ Заявки"},
+                {"text": "🏆 Топ игроков"},
+            ],
         ],
         "resize_keyboard": True,
         "is_persistent": True,
@@ -254,9 +253,24 @@ def _format_control_panel(st: dict) -> tuple[str, dict]:
 
     inline = {
         "inline_keyboard": [
-            [{"text": ("✅ 🟢 Включить сайт" if mode == "open" else "🟢 Включить сайт"), "callback_data": "site:open"}],
-            [{"text": ("✅ 🔴 Выключить (Тех. неполадки)" if mode == "maintenance" else "🔴 Выключить (Тех. неполадки)"), "callback_data": "site:maintenance"}],
-            [{"text": ("✅ 🛠 Режим обновления" if mode == "updating" else "🛠 Режим обновления"), "callback_data": "site:updating"}],
+            [
+                {
+                    "text": ("✅ 🟢 Включить сайт" if mode == "open" else "🟢 Включить сайт"),
+                    "callback_data": "site:open",
+                },
+            ],
+            [
+                {
+                    "text": ("✅ 🔴 Выключить (Тех. неполадки)" if mode == "maintenance" else "🔴 Выключить (Тех. неполадки)"),
+                    "callback_data": "site:maintenance",
+                },
+            ],
+            [
+                {
+                    "text": ("✅ 🛠 Режим обновления" if mode == "updating" else "🛠 Режим обновления"),
+                    "callback_data": "site:updating",
+                },
+            ],
             [
                 {"text": "✏️ Изменить текст заглушки", "callback_data": "site:edit_notice"},
                 {"text": "🔄 Обновить", "callback_data": "panel:refresh"},
@@ -384,7 +398,7 @@ def _format_top_players(st: dict) -> str:
         return "🏆 <b>Реальных игроков с активностью пока нет.</b>"
     lines = ["🏆 <b>РЕАЛЬНЫЙ ТОП ИГРОКОВ BOSS ROYAL:</b>\n"]
     for idx, item in enumerate(lb, 1):
-        lines.append(f"{idx}. <b>{item['nick']}</b> • LVL {item['level']} • {item['balance']} BSK")
+        lines.append(f"{idx}. <b>{_sanitize_public_nick(item.get('nick'))}</b> • LVL {item['level']} • {item['balance']} BSK")
     return "\n".join(lines)
 
 
@@ -718,20 +732,12 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
     return pl_canon
 
 
-def _get_user_ref(st: dict, email: str | None) -> dict | None:
-    if not email:
-        return None
-    return st.get("users", {}).get(str(email).strip().lower())
-
-
-def _mirror_player_to_user(st: dict, pl: dict) -> None:
-    u = _get_user_ref(st, pl.get("email"))
-    if u is not None:
-        u["balance"] = min(MAX_BALANCE, max(0, int(pl.get("balance", 0))))
-        u["welcomeClaimed"] = bool(pl.get("welcomeClaimed", False))
-        u["totalDepositedBsk"] = max(0, int(pl.get("totalDepositedBsk", 0)))
-        u["rounds"] = max(0, int(pl.get("rounds", 0)))
-        u["wins"] = max(0, int(pl.get("wins", 0)))
+def _sanitize_public_nick(raw_nick: str | None) -> str:
+    txt = str(raw_nick or "Player").strip()
+    txt = re.sub(r"\s*\([^)]*@[^)]*\)", "", txt).strip()
+    if "@" in txt:
+        txt = txt.split("@", 1)[0].strip()
+    return (txt[:24] or "Player")
 
 
 def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
@@ -746,7 +752,7 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
             continue
         lvl = (dep // 500) + 1
         items.append({
-            "nick": str(p.get("nick") or "Player")[:24],
+            "nick": _sanitize_public_nick(p.get("nick")),
             "balance": bal,
             "level": lvl,
             "rounds": rounds,
@@ -780,7 +786,7 @@ def _new_deck() -> list[dict]:
     return deck
 
 
-def _settle_bj_stand(st: dict, pl: dict, game: dict) -> dict:
+def _settle_bj_stand(pl: dict, game: dict) -> dict:
     deck = game["deck"]
     p_hand = game["pHand"]
     d_hand = game["dHand"]
@@ -812,7 +818,12 @@ def _settle_bj_stand(st: dict, pl: dict, game: dict) -> dict:
         delta = -bet
         msg = f"Дилер выиграл ({d_pts} против {p_pts})"
 
-    _mirror_player_to_user(st, pl)
+    if pl.get("email"):
+        u = load_state_user_ref(pl["email"])
+        if u:
+            u["balance"] = pl["balance"]
+            u["rounds"] = pl["rounds"]
+            u["wins"] = pl["wins"]
 
     return {
         "finished": True,
@@ -825,6 +836,10 @@ def _settle_bj_stand(st: dict, pl: dict, game: dict) -> dict:
         "dPts": d_pts,
         "balance": pl["balance"],
     }
+
+
+def load_state_user_ref(email: str) -> dict | None:
+    return None
 
 
 def _mines_next_mult(mines_count: int, safe_opened: int) -> float:
@@ -982,7 +997,6 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
 
         if path == "/api/bonus/welcome":
             if pl.get("welcomeClaimed"):
-                _mirror_player_to_user(st, pl)
                 save_state(st)
                 return 200, {
                     "ok": True,
@@ -992,7 +1006,10 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 }
             pl["welcomeClaimed"] = True
             pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + 50)
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["welcomeClaimed"] = True
+                u["balance"] = pl["balance"]
             save_state(st)
             return 200, {
                 "ok": True,
@@ -1063,7 +1080,8 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 payout_str = f"${net_usd:.2f} USDT (Tron TRC20)"
 
             pl["balance"] = int(pl.get("balance", 0)) - coins
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
 
             order = {
                 "reqId": req_id,
@@ -1092,7 +1110,8 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
 
             pl["balance"] = int(pl.get("balance", 0)) - bet
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
 
             deck = _new_deck()
             p_hand = [deck.pop(), deck.pop()]
@@ -1113,7 +1132,12 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                     pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + bet)
                     outcome, delta, msg = "push", 0, "Двойной Блэкджек — ничья"
 
-                _mirror_player_to_user(st, pl)
+                if pl.get("email") and pl["email"] in st.get("users", {}):
+                    u = st["users"][pl["email"]]
+                    u["balance"] = pl["balance"]
+                    u["rounds"] = pl["rounds"]
+                    u["wins"] = pl["wins"]
+
                 save_state(st)
                 return 200, {
                     "ok": True,
@@ -1163,14 +1187,16 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 pl["balance"] = int(pl.get("balance", 0)) - extra
                 game["bet"] *= 2
                 game["doubled"] = True
-                _mirror_player_to_user(st, pl)
+                if pl.get("email") and pl["email"] in st.get("users", {}):
+                    st["users"][pl["email"]]["balance"] = pl["balance"]
                 if not deck:
                     deck = _new_deck()
                 p_hand.append(deck.pop())
                 if _hand_total(p_hand) > 21:
                     _active_bj.pop(player_id, None)
                     pl["rounds"] = int(pl.get("rounds", 0)) + 1
-                    _mirror_player_to_user(st, pl)
+                    if pl.get("email") and pl["email"] in st.get("users", {}):
+                        st["users"][pl["email"]]["rounds"] = pl["rounds"]
                     save_state(st)
                     return 200, {
                         "ok": True,
@@ -1184,7 +1210,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                         "dPts": _hand_total(game["dHand"]),
                         "balance": pl["balance"],
                     }
-                res_obj = _settle_bj_stand(st, pl, game)
+                res_obj = _settle_bj_stand(pl, game)
                 _active_bj.pop(player_id, None)
                 save_state(st)
                 return 200, {"ok": True, **res_obj}
@@ -1197,7 +1223,8 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 if p_pts > 21:
                     _active_bj.pop(player_id, None)
                     pl["rounds"] = int(pl.get("rounds", 0)) + 1
-                    _mirror_player_to_user(st, pl)
+                    if pl.get("email") and pl["email"] in st.get("users", {}):
+                        st["users"][pl["email"]]["rounds"] = pl["rounds"]
                     save_state(st)
                     return 200, {
                         "ok": True,
@@ -1212,7 +1239,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                         "balance": pl["balance"],
                     }
                 if p_pts == 21:
-                    res_obj = _settle_bj_stand(st, pl, game)
+                    res_obj = _settle_bj_stand(pl, game)
                     _active_bj.pop(player_id, None)
                     save_state(st)
                     return 200, {"ok": True, **res_obj}
@@ -1229,7 +1256,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 }
 
             if action == "stand":
-                res_obj = _settle_bj_stand(st, pl, game)
+                res_obj = _settle_bj_stand(pl, game)
                 _active_bj.pop(player_id, None)
                 save_state(st)
                 return 200, {"ok": True, **res_obj}
@@ -1270,7 +1297,12 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                 pl["wins"] = int(pl.get("wins", 0)) + 1
 
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
             save_state(st)
             return 200, {
                 "ok": True,
@@ -1293,7 +1325,8 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
 
             pl["balance"] = int(pl.get("balance", 0)) - bet
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
 
             mine_positions = set(random.sample(range(25), mines_count))
             _active_mines[player_id] = {
@@ -1319,7 +1352,10 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 bet_lost = game["bet"]
                 _active_mines.pop(player_id, None)
                 pl["rounds"] = int(pl.get("rounds", 0)) + 1
-                _mirror_player_to_user(st, pl)
+                if pl.get("email") and pl["email"] in st.get("users", {}):
+                    u = st["users"][pl["email"]]
+                    u["balance"] = pl["balance"]
+                    u["rounds"] = pl["rounds"]
                 save_state(st)
                 return 200, {
                     "ok": True,
@@ -1354,7 +1390,12 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             pl["rounds"] = int(pl.get("rounds", 0)) + 1
             pl["wins"] = int(pl.get("wins", 0)) + 1
 
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
             save_state(st)
             return 200, {"ok": True, "payout": payout, "balance": pl["balance"]}
 
@@ -1367,7 +1408,8 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
 
             pl["balance"] = int(pl.get("balance", 0)) - bet
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
 
             r = random.random()
             if r < 0.45:
@@ -1408,7 +1450,12 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                 pl["wins"] = int(pl.get("wins", 0)) + 1
 
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
             save_state(st)
             return 200, {
                 "ok": True,
@@ -1446,7 +1493,12 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                 pl["wins"] = int(pl.get("wins", 0)) + 1
 
-            _mirror_player_to_user(st, pl)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
             save_state(st)
             return 200, {
                 "ok": True,
@@ -1508,14 +1560,6 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
         return 404, {"ok": False, "error": "Неизвестный GET-маршрут."}
 
 
-def _resolve_html_file() -> Path | None:
-    if HTML_FILE.exists():
-        return HTML_FILE
-    if FALLBACK_HTML_FILE.exists():
-        return FALLBACK_HTML_FILE
-    return None
-
-
 class BossRoyalHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(BASE_DIR), **kwargs)
@@ -1559,12 +1603,11 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             self._send_json(code, data)
             return
 
-        if path in ("/", "/index.html", "/BossRoyal-v8_4.html", "/BossRoyal-v8_4_3.html"):
-            target_html = _resolve_html_file()
-            if not target_html:
-                self.send_error(404, "HTML file not found")
+        if path in ("/", "/index.html", "/BossRoyal-v8_4.html"):
+            if not HTML_FILE.exists():
+                self.send_error(404, "BossRoyal-v8_4.html not found")
                 return
-            content = target_html.read_bytes()
+            content = HTML_FILE.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(content)))
