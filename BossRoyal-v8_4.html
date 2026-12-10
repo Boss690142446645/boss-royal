@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>BOSS ROYAL — VIP Gaming & Cases Platform</title>
-    <link rel="icon" type="image/png" href="/favicon.png?v=3">
-    <link rel="apple-touch-icon" href="/favicon.png?v=3">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png?v=4">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png?v=4">
+    <link rel="apple-touch-icon" href="/favicon.png?v=4">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -56,7 +57,6 @@
             overflow-x: hidden;
         }
 
-        /* SIDEBAR */
         aside {
             width: 256px;
             background: var(--bg-sidebar);
@@ -139,7 +139,6 @@
             color: var(--accent);
         }
 
-        /* LEADERBOARD IN SIDEBAR */
         .sidebar-top-box {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -192,7 +191,6 @@
 
         .sidebar-license p { font-size: 0.68rem; color: var(--text-muted); line-height: 1.35; }
 
-        /* MAIN WRAPPER */
         .app-wrapper {
             margin-left: 256px;
             flex: 1;
@@ -201,7 +199,6 @@
             min-width: 0;
         }
 
-        /* HEADER */
         header {
             min-height: 74px;
             background: var(--bg-glass);
@@ -350,7 +347,6 @@
             transform: none !important;
         }
 
-        /* MAIN CONTENT */
         main {
             padding: 22px 24px 90px;
             max-width: 1240px;
@@ -362,7 +358,6 @@
         .view-section { display: none; }
         .view-section.active { display: block; }
 
-        /* HERO & WELCOME BONUS CLAIM */
         .hero-banner {
             background: linear-gradient(125deg, #131c2e 0%, #241b11 58%, #3c290c 100%);
             border: 1px solid rgba(245, 185, 66, 0.28);
@@ -424,7 +419,6 @@
             font-weight: 700;
         }
 
-        /* LIVE TICKER */
         .live-ticker {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -455,7 +449,6 @@
             white-space: nowrap;
         }
 
-        /* CATEGORY TABS */
         .cat-tabs {
             display: flex;
             gap: 10px;
@@ -483,10 +476,9 @@
             color: var(--accent);
         }
 
-        /* GAMES GRID WITH CUSTOM ART COVERS */
         .games-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
             gap: 18px;
             margin-bottom: 30px;
         }
@@ -510,7 +502,7 @@
         .game-card:active { transform: translateY(-1px) scale(0.99); }
 
         .game-thumb {
-            height: 168px;
+            height: 162px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -519,8 +511,8 @@
         }
 
         .game-thumb svg {
-            width: 112px;
-            height: 112px;
+            width: 108px;
+            height: 108px;
             filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
         }
 
@@ -528,6 +520,7 @@
         .thumb-roulette { background: radial-gradient(circle at 30% 20%, #f43f5e, #881337 55%, #0f172a 100%); }
         .thumb-mines { background: radial-gradient(circle at 30% 20%, #38bdf8, #1d4ed8 55%, #090d16 100%); }
         .thumb-crash { background: radial-gradient(circle at 30% 20%, #fbbf24, #b45309 55%, #111827 100%); }
+        .thumb-dice { background: radial-gradient(circle at 30% 20%, #a855f7, #581c87 55%, #090d16 100%); }
 
         .game-pill {
             position: absolute;
@@ -554,7 +547,6 @@
         .game-meta h3 { font-size: 1rem; font-weight: 800; margin-bottom: 3px; }
         .game-meta span { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; }
 
-        /* CASES IN DEVELOPMENT CARD */
         .cases-dev-panel {
             background: var(--bg-card);
             border: 1px dashed var(--accent);
@@ -580,7 +572,6 @@
             opacity: 0.78;
         }
 
-        /* SHARED GAME ARENA STYLES */
         .arena-topbar {
             display: flex;
             justify-content: space-between;
@@ -638,7 +629,7 @@
 
         .action-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-        /* BLACKJACK ENHANCED */
+        /* BLACKJACK */
         .felt-surface {
             background: var(--table-felt);
             border-radius: 18px;
@@ -728,7 +719,7 @@
             text-align: center;
         }
 
-        /* ROULETTE ENHANCED */
+        /* ROULETTE */
         .roulette-stage {
             background: radial-gradient(circle at top, #1e293b, #090d16);
             border-radius: 18px;
@@ -831,7 +822,7 @@
         .roul-pick.r-green { background: linear-gradient(135deg, #10b981, #047857); }
         .roul-pick.active { border-color: #fde047; transform: translateY(-2px); box-shadow: 0 6px 18px rgba(250,204,21,0.35); }
 
-        /* MINES ENHANCED */
+        /* MINES */
         .mines-layout {
             display: grid;
             grid-template-columns: 1fr 255px;
@@ -887,7 +878,7 @@
             gap: 11px;
         }
 
-        /* CRASH ENHANCED */
+        /* CRASH */
         .crash-screen {
             background: radial-gradient(circle at 50% 20%, #1e1b4b 0%, #090d16 100%);
             border-radius: 18px;
@@ -944,6 +935,137 @@
             text-align: center;
         }
 
+        /* DICE / КОСТИ */
+        .dice-stage {
+            background: radial-gradient(circle at 50% 15%, #3b0764 0%, #090d16 100%);
+            border-radius: 18px;
+            padding: 24px 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            border: 1px solid var(--border-color);
+        }
+
+        .dice-cube-box {
+            width: 118px;
+            height: 118px;
+            border-radius: 26px;
+            background: linear-gradient(145deg, #1e1b4b, #0f172a);
+            border: 3px solid var(--accent);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 26px var(--accent-glow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dice-cube-box.win-glow {
+            border-color: var(--success);
+            box-shadow: 0 0 34px rgba(16, 185, 129, 0.55);
+        }
+
+        .dice-cube-box.lose-glow {
+            border-color: var(--danger);
+            box-shadow: 0 0 34px rgba(239, 68, 68, 0.5);
+        }
+
+        .dice-roll-num {
+            font-size: 2.5rem;
+            font-weight: 900;
+            line-height: 1.05;
+            color: #fff;
+        }
+
+        .dice-roll-sub {
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            color: var(--accent);
+            margin-top: 3px;
+            text-transform: uppercase;
+        }
+
+        .dice-slider-card {
+            width: 100%;
+            max-width: 520px;
+            background: rgba(13, 18, 26, 0.85);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 14px 16px;
+        }
+
+        .dice-slider-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .dice-range-input {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+            height: 8px;
+        }
+
+        .dice-metrics-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .dice-metric-box {
+            background: rgba(13, 18, 26, 0.85);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 10px 12px;
+            text-align: center;
+        }
+
+        .dice-metric-box span {
+            display: block;
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .dice-metric-box strong {
+            font-size: 0.96rem;
+            font-weight: 900;
+            color: var(--text-main);
+        }
+
+        .dice-dir-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .dice-dir-btn {
+            padding: 11px 14px;
+            border-radius: 12px;
+            border: 2px solid var(--border-color);
+            background: var(--bg-body);
+            color: var(--text-main);
+            font-weight: 800;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+
+        .dice-dir-btn.active {
+            border-color: var(--accent);
+            background: rgba(245, 185, 66, 0.16);
+            color: var(--accent);
+        }
+
         /* LICENSE BLOCK */
         .license-showcase {
             background: var(--bg-card);
@@ -983,7 +1105,6 @@
         .cert-graphic .cert-num { font-size: 0.72rem; font-weight: 800; margin: 5px 0; color: #f8fafc; }
         .cert-graphic .cert-sub { font-size: 0.62rem; color: #94a3b8; }
 
-        /* MOBILE BOTTOM NAV */
         .mobile-bottom-nav {
             display: none;
             position: fixed;
@@ -1184,7 +1305,6 @@
             background: rgba(255, 255, 255, 0.05);
         }
 
-        /* MODALS */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -1395,6 +1515,7 @@
             .game-meta h3 { font-size: 0.9rem; }
             .playing-card { width: 62px; height: 92px; font-size: 0.92rem; }
             .card-suit-big { font-size: 1.4rem; }
+            .dice-metrics-row { grid-template-columns: 1fr; }
         }
 
         .custom-bet-input {
@@ -1437,7 +1558,6 @@
             color: var(--accent);
         }
 
-        /* CASINO PLAYLIST CONTROLS IN SETTINGS */
         .music-playlist-box {
             padding: 12px 0;
             border-bottom: 1px solid var(--border-color);
@@ -1500,24 +1620,14 @@
             accent-color: var(--accent);
             cursor: pointer;
         }
-
-        @media (max-width: 520px) {
-            .modal-card { max-height: 88vh; overflow-y: auto; padding: 18px 14px; }
-            .bet-controls, .game-actions { flex-wrap: wrap; gap: 8px; }
-            .wheel-display { width: 112px; height: 112px; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-        }
     </style>
 </head>
 <body>
 
-    <!-- SIDEBAR -->
     <aside>
         <div>
             <div class="brand" onclick="switchView('lobby')">
-                <img src="/favicon.png?v=3" alt="BOSS ROYAL" style="width:32px;height:32px;border-radius:9px;border:1px solid rgba(245,185,66,0.45);object-fit:cover;" onerror="handleImgFallback(this)">
+                <img src="/favicon.png?v=4" alt="BOSS ROYAL" style="width:32px;height:32px;border-radius:9px;border:1px solid rgba(245,185,66,0.45);object-fit:cover;" onerror="handleImgFallback(this)">
                 BOSS<span>ROYAL</span>
             </div>
 
@@ -1566,7 +1676,6 @@
                 </div>
             </nav>
 
-            <!-- LEADERBOARD TOP -->
             <div class="sidebar-top-box">
                 <div class="sidebar-top-title">
                     <span data-i18n="top_title">🏆 Топ игроков</span>
@@ -1582,11 +1691,10 @@
         </div>
     </aside>
 
-    <!-- MAIN CONTENT -->
     <div class="app-wrapper">
         <header>
             <div class="header-left">
-                <div class="mobile-brand" onclick="switchView('lobby')"><img src="/favicon.png?v=3" alt="BOSS ROYAL" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;" onerror="handleImgFallback(this)">BOSS<span>ROYAL</span></div>
+                <div class="mobile-brand" onclick="switchView('lobby')"><img src="/favicon.png?v=4" alt="BOSS ROYAL" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;" onerror="handleImgFallback(this)">BOSS<span>ROYAL</span></div>
 
                 <div class="online-pill">
                     <span class="pulse-dot"></span>
@@ -1613,14 +1721,13 @@
         </header>
 
         <main>
-            <!-- LOBBY -->
             <div id="view-lobby" class="view-section active">
                 <div class="hero-banner">
                     <div class="hero-text">
                         <div class="hero-tag">★ VIP КЛУБ BOSS ROYAL • 1$ = 100 BSK</div>
                         <h1 data-i18n="hero_title">Добро пожаловать в BOSS ROYAL</h1>
                         <p>
-                            <span data-i18n="hero_desc">Играйте в авторские игры, повышайте уровень аккаунта каждые 500 BSK пополнений и выводите выигрыши в USDT (TRC20) или TON.</span>
+                            <span data-i18n="hero_desc">Играйте в авторские игры, повышайте уровень аккаунта каждые 500 BSK пополнений и выводите выигрыши в любое время.</span>
                         </p>
                         <div class="hero-actions">
                             <button class="btn btn-gold" id="claim-welcome-hero" onclick="claimFirstWelcomeBonus()"><span data-i18n="hero_bonus">🎁 Забрать приветственный бонус 50 BSK</span></button>
@@ -1641,13 +1748,11 @@
                     <span id="ticker-text">Платформа BOSS ROYAL онлайн — честный RNG и быстрые выплаты.</span>
                 </div>
 
-                <!-- CATEGORY SWITCHER -->
                 <div class="cat-tabs">
-                    <button class="cat-tab active" id="tab-cat-games" onclick="switchLobbyCategory('games')"><span data-i18n="cat_games">🎮 Игры (4)</span></button>
+                    <button class="cat-tab active" id="tab-cat-games" onclick="switchLobbyCategory('games')"><span data-i18n="cat_games">🎮 Игры (5)</span></button>
                     <button class="cat-tab" id="tab-cat-cases" onclick="switchLobbyCategory('cases')"><span data-i18n="cat_cases">🎁 Кейсы</span> <span class="dev-tag-mini" data-i18n="soon_tag">В разработке</span></button>
                 </div>
 
-                <!-- GAMES CATEGORY -->
                 <div id="lobby-cat-games">
                     <div class="games-grid">
                         <div class="game-card" onclick="switchView('blackjack')">
@@ -1726,10 +1831,30 @@
                                 <button class="btn btn-gold" style="padding: 7px 11px;">▶</button>
                             </div>
                         </div>
+
+                        <div class="game-card" onclick="switchView('dice')">
+                            <div class="game-thumb thumb-dice">
+                                <span class="game-pill">● NEW</span>
+                                <svg viewBox="0 0 120 120">
+                                    <rect x="24" y="24" width="72" height="72" rx="16" fill="#f8fafc" stroke="#f5b942" stroke-width="3.5"/>
+                                    <circle cx="42" cy="42" r="6" fill="#0f172a"/>
+                                    <circle cx="78" cy="42" r="6" fill="#0f172a"/>
+                                    <circle cx="60" cy="60" r="6" fill="#a855f7"/>
+                                    <circle cx="42" cy="78" r="6" fill="#0f172a"/>
+                                    <circle cx="78" cy="78" r="6" fill="#0f172a"/>
+                                </svg>
+                            </div>
+                            <div class="game-meta">
+                                <div>
+                                    <h3>Royal Dice</h3>
+                                    <span>0–99 • Множитель</span>
+                                </div>
+                                <button class="btn btn-gold" style="padding: 7px 11px;">▶</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- CASES CATEGORY (IN DEVELOPMENT) -->
                 <div id="lobby-cat-cases" style="display: none;">
                     <div class="cases-dev-panel">
                         <div style="font-size: 2.6rem; margin-bottom: 8px;">🎁</div>
@@ -1757,7 +1882,6 @@
                     </div>
                 </div>
 
-                <!-- LICENSE BLOCK -->
                 <div class="license-showcase">
                     <div class="cert-graphic" onclick="openModal('license-modal')">
                         <div class="cert-seal">
@@ -1788,6 +1912,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
+                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
                     </div>
 
                     <div class="history-pills" id="bj-history">
@@ -1842,6 +1967,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
+                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
                     </div>
 
                     <div class="history-pills" id="roul-history">
@@ -1893,6 +2019,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
+                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
                     </div>
 
                     <div class="score-badge">
@@ -1949,6 +2076,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
+                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
                     </div>
 
                     <div class="history-pills" id="crash-history">
@@ -1984,6 +2112,78 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 5. ROYAL DICE -->
+            <div id="view-dice" class="view-section">
+                <div class="arena-topbar">
+                    <button class="btn btn-dark" onclick="switchView('lobby')">← Назад в лобби</button>
+
+                    <div class="quick-game-switch">
+                        <button type="button" class="qgame-btn" data-qgame="blackjack" onclick="switchView('blackjack')">♠️ BJ</button>
+                        <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
+                        <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
+                        <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
+                        <button type="button" class="qgame-btn active" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                    </div>
+
+                    <div class="history-pills" id="dice-history">
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">История:</span>
+                    </div>
+                </div>
+
+                <div class="game-board">
+                    <div class="dice-stage">
+                        <div class="dice-cube-box" id="dice-cube-box">
+                            <div class="dice-roll-num" id="dice-roll-num">50</div>
+                            <div class="dice-roll-sub" id="dice-roll-sub">0–99 RNG</div>
+                        </div>
+
+                        <div class="table-message" id="dice-status">Выберите направление, порог риска и нажмите «Бросить»</div>
+
+                        <div class="dice-dir-row">
+                            <button type="button" class="dice-dir-btn active" id="dice-dir-under" onclick="setDiceDirection('under')">⬇️ Меньше порога</button>
+                            <button type="button" class="dice-dir-btn" id="dice-dir-over" onclick="setDiceDirection('over')">⬆️ Больше порога</button>
+                        </div>
+
+                        <div class="dice-slider-card">
+                            <div class="dice-slider-top">
+                                <span style="color: var(--text-muted);">Целевой порог:</span>
+                                <span style="color: var(--accent);" id="dice-target-label">Число &lt; 50</span>
+                            </div>
+                            <input type="range" id="dice-target-slider" class="dice-range-input" min="5" max="95" value="50" oninput="updateDiceCalculator()">
+                        </div>
+
+                        <div class="dice-metrics-row">
+                            <div class="dice-metric-box">
+                                <span>Шанс победы</span>
+                                <strong id="dice-chance-val">50.0%</strong>
+                            </div>
+                            <div class="dice-metric-box">
+                                <span>Множитель</span>
+                                <strong id="dice-mult-val" style="color: var(--accent);">1.92x</strong>
+                            </div>
+                            <div class="dice-metric-box">
+                                <span>Возможный выигрыш</span>
+                                <strong id="dice-payout-val" style="color: var(--success);">19 BSK</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="controls-bar">
+                        <div class="chips-group" data-bet-group="dice">
+                            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Ставка:</span>
+                            <button class="bet-chip active" onclick="pickBet(10, this, 'dice')">10</button>
+                            <button class="bet-chip" onclick="pickBet(25, this, 'dice')">25</button>
+                            <button class="bet-chip" onclick="pickBet(50, this, 'dice')">50</button>
+                            <button class="bet-chip" onclick="pickAllIn(this, 'dice')">MAX</button>
+                            <input type="number" id="custom-bet-dice" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('dice', this.value); updateDiceCalculator()">
+                        </div>
+
+                        <button class="btn btn-gold" id="dice-roll-btn" onclick="rollDiceGame()">🎲 Бросить</button>
+                    </div>
+                </div>
+            </div>
+
             <footer class="site-support-footer" style="background: linear-gradient(135deg, rgba(245,185,66,0.08), rgba(19,26,37,0.96)); border-color: rgba(245,185,66,0.25);">
                 <div style="display:flex; align-items:center; gap:12px;">
                     <div style="width:40px;height:40px;border-radius:12px;background:rgba(245,185,66,0.16);border:1px solid rgba(245,185,66,0.35);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">👑</div>
@@ -2001,7 +2201,6 @@
         </main>
     </div>
 
-    <!-- MY ORDERS MODAL -->
     <div class="modal-backdrop" id="orders-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2015,7 +2214,6 @@
         </div>
     </div>
 
-    <!-- MOBILE BOTTOM NAV -->
     <nav class="mobile-bottom-nav">
         <button class="m-nav-btn active" id="mnav-lobby" onclick="switchView('lobby')"><span class="ico">🏠</span><span>Лобби</span></button>
         <button class="m-nav-btn" id="mnav-cases" onclick="openCasesTab()"><span class="ico">🎁</span><span>Кейсы</span></button>
@@ -2024,7 +2222,6 @@
         <button class="m-nav-btn" onclick="openModal('auth-modal')"><span class="ico">👤</span><span>Аккаунт</span></button>
     </nav>
 
-    <!-- DEPOSIT MODAL -->
     <div class="modal-backdrop" id="deposit-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2052,7 +2249,6 @@
                 </div>
             </div>
 
-            <!-- РЕКВИЗИТЫ ДЛЯ ПЕРЕВОДА -->
             <div id="dep-address-box" style="background: var(--bg-body); border: 1px solid rgba(245, 185, 66, 0.35); border-radius: 14px; padding: 12px 13px; margin-bottom: 13px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px;">
                     <span id="dep-target-title" style="font-size: 0.74rem; font-weight: 800; color: var(--accent);">Адрес USDT (Tron TRC20):</span>
@@ -2099,7 +2295,6 @@
         </div>
     </div>
 
-    <!-- WITHDRAW MODAL -->
     <div class="modal-backdrop" id="withdraw-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2151,7 +2346,6 @@
         </div>
     </div>
 
-    <!-- AUTH (LOGIN / REGISTER WITH LOCAL DB) -->
     <div class="modal-backdrop" id="auth-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2200,7 +2394,6 @@
         </div>
     </div>
 
-    <!-- STATS, LEVEL & LEADERBOARD MODAL -->
     <div class="modal-backdrop" id="stats-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2229,7 +2422,6 @@
         </div>
     </div>
 
-    <!-- SETTINGS MODAL -->
     <div class="modal-backdrop" id="settings-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2281,7 +2473,6 @@
         </div>
     </div>
 
-    <!-- LICENSE MODAL -->
     <div class="modal-backdrop" id="license-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2302,7 +2493,6 @@
         </div>
     </div>
 
-    <!-- RULES MODAL -->
     <div class="modal-backdrop" id="rules-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2318,10 +2508,9 @@
         </div>
     </div>
 
-    <!-- SITE MAINTENANCE / UPDATE OVERLAY -->
     <div id="site-maintenance-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,10,15,0.97);backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:24px;text-align:center;">
         <div style="max-width:440px;background:#131a25;border:1px solid rgba(245,185,66,0.35);border-radius:22px;padding:30px 24px;">
-            <img src="/favicon.png?v=3" alt="BOSS ROYAL" style="width:78px;height:78px;border-radius:18px;margin-bottom:14px;object-fit:cover;" onerror="handleImgFallback(this)">
+            <img src="/favicon.png?v=4" alt="BOSS ROYAL" style="width:78px;height:78px;border-radius:18px;margin-bottom:14px;object-fit:cover;" onerror="handleImgFallback(this)">
             <h2 id="maint-title" style="color:#f5b942;margin-bottom:10px;">Технические неполадки</h2>
             <p id="maint-text" style="color:#cbd5e1;font-size:0.9rem;line-height:1.55;margin-bottom:16px;">Скоро откроем BOSS ROYAL, произошли тех. неполадки.</p>
             <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(245,185,66,0.14);color:#fbbf24;font-size:0.76rem;font-weight:800;">BOSS ROYAL • STATUS</span>
@@ -2353,7 +2542,8 @@
         if (l2) l2.textContent = `1 TON = $${liveTonUsd.toFixed(6)} (≈ ${tonInBsk} BSK)`;
         calcDepositCoins();
         recalcWithdraw();
-        ['bj', 'roul', 'mines', 'crash'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        ['bj', 'roul', 'mines', 'crash', 'dice'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        updateDiceCalculator();
     }
 
     function signData(obj) {
@@ -2789,14 +2979,6 @@
         }
     }
 
-    // --- REAL ONLINE & LIVE FEED (ONLY REAL ACTIVITY) ---
-    let onlineCount = 1;
-    const feedLog = [];
-
-    function renderLeaderboards() {
-        renderRealLeaderboardFromServer([]);
-    }
-
     function simulateLiveActivity() {
         if (typeof syncFromBackend === "function") {
             syncFromBackend();
@@ -2805,7 +2987,6 @@
 
     setInterval(simulateLiveActivity, 15000);
 
-    // --- CASINO PLAYLIST (5 FILES, NO SYNTH FALLBACK) ---
     const CASINO_TRACKS = [
         { title: "1. Фон Казино #1", candidates: ["casino_1.m4a"] },
         { title: "2. Фон Казино #2", candidates: ["casino_2.m4a"] },
@@ -3042,6 +3223,7 @@
             const users = getUsersMap();
             if (users[currentUserEmail]) updateAuthUI(users[currentUserEmail]);
         }
+        updateDiceCalculator();
     }
 
     function switchLobbyCategory(cat) {
@@ -3073,7 +3255,7 @@
     function openModal(id) {
         if (id === 'deposit-modal') { updateDepositAddressUI(); calcDepositCoins(); }
         if (id === 'withdraw-modal') recalcWithdraw();
-        ['bj', 'roul', 'mines', 'crash'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        ['bj', 'roul', 'mines', 'crash', 'dice'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
         if (id === 'auth-modal') {
             const pInp = document.getElementById('auth-pass');
             const openSvg = document.getElementById('eye-icon-open');
@@ -3580,9 +3762,9 @@
 
     setInterval(syncFromBackend, 15000);
 
-    const bets = { bj: 10, roul: 10, mines: 10, crash: 10 };
-    const armedMax = { bj: false, roul: false, mines: false, crash: false };
-    let maxArmTimer = { bj: null, roul: null, mines: null, crash: null };
+    const bets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10 };
+    const armedMax = { bj: false, roul: false, mines: false, crash: false, dice: false };
+    let maxArmTimer = { bj: null, roul: null, mines: null, crash: null, dice: null };
 
     function resetMaxArm(game) {
         armedMax[game] = false;
@@ -3602,6 +3784,7 @@
         if (inp) inp.value = cleanVal;
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
         el.classList.add('active');
+        if (game === 'dice') updateDiceCalculator();
     }
 
     function setCustomBet(game, rawVal) {
@@ -3610,6 +3793,7 @@
         if (!Number.isFinite(num) || num <= 0) return;
         bets[game] = Math.min(MAX_CLIENT_BALANCE, num);
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
+        if (game === 'dice') updateDiceCalculator();
     }
 
     function pickAllIn(el, game) {
@@ -3630,6 +3814,7 @@
         if (inp) inp.value = state.balance;
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
         el.classList.add('active');
+        if (game === 'dice') updateDiceCalculator();
     }
 
     function pushHist(containerId, type, label) {
@@ -4223,7 +4408,116 @@
         }
     }
 
-    // --- INIT ---
+    // --- 5. ROYAL DICE ---
+    let diceDirection = 'under';
+    let diceSpinning = false;
+
+    function getDiceMetrics(direction, target) {
+        const cleanTarget = Math.max(5, Math.min(95, Math.floor(Number(target) || 50)));
+        const winCount = direction === 'over' ? (99 - cleanTarget) : cleanTarget;
+        const clampedWins = Math.max(1, Math.min(95, winCount));
+        const chancePct = Number(clampedWins.toFixed(1));
+        const mult = Number(Math.max(1.02, Math.min(95.0, (96.0 / clampedWins))).toFixed(2));
+        return { cleanTarget, chancePct, mult };
+    }
+
+    function setDiceDirection(dir) {
+        diceDirection = dir === 'over' ? 'over' : 'under';
+        playTone(490, 0.03, 'sine', 0.05);
+        document.getElementById('dice-dir-under').classList.toggle('active', diceDirection === 'under');
+        document.getElementById('dice-dir-over').classList.toggle('active', diceDirection === 'over');
+        updateDiceCalculator();
+    }
+
+    function updateDiceCalculator() {
+        const slider = document.getElementById('dice-target-slider');
+        if (!slider) return;
+        const { cleanTarget, chancePct, mult } = getDiceMetrics(diceDirection, slider.value);
+        const stake = Math.max(1, Math.floor(Number(bets.dice) || 10));
+        const estPayout = Math.floor(stake * mult);
+
+        const lbl = document.getElementById('dice-target-label');
+        const chEl = document.getElementById('dice-chance-val');
+        const mEl = document.getElementById('dice-mult-val');
+        const pEl = document.getElementById('dice-payout-val');
+
+        if (lbl) {
+            lbl.textContent = diceDirection === 'over'
+                ? `Выпадет > ${cleanTarget} (до 99)`
+                : `Выпадет < ${cleanTarget} (от 0)`;
+        }
+        if (chEl) chEl.textContent = `${chancePct.toFixed(1)}%`;
+        if (mEl) mEl.textContent = `${mult.toFixed(2)}x`;
+        if (pEl) pEl.textContent = `${estPayout} BSK`;
+    }
+
+    async function rollDiceGame() {
+        if (diceSpinning) return;
+        const stake = Math.floor(Number(bets.dice) || 0);
+        if (stake <= 0) return;
+        if (state.balance < stake) {
+            document.getElementById('dice-status').textContent = 'Недостаточно BSK для ставки';
+            return;
+        }
+
+        const slider = document.getElementById('dice-target-slider');
+        const targetVal = slider ? Math.max(5, Math.min(95, parseInt(slider.value, 10) || 50)) : 50;
+
+        diceSpinning = true;
+        const btn = document.getElementById('dice-roll-btn');
+        const cube = document.getElementById('dice-cube-box');
+        const numEl = document.getElementById('dice-roll-num');
+        const subEl = document.getElementById('dice-roll-sub');
+        btn.disabled = true;
+        if (cube) cube.classList.remove('win-glow', 'lose-glow');
+        if (subEl) subEl.textContent = 'ROLLING...';
+        document.getElementById('dice-status').textContent = 'Бросаем кости...';
+        playTone(430, 0.04, 'triangle', 0.06);
+
+        let animInterval = null;
+        try {
+            const reqPromise = apiPost('/api/games/dice', {
+                playerId: getCurrentPlayerIdentity(),
+                bet: stake,
+                direction: diceDirection,
+                target: targetVal
+            });
+
+            animInterval = setInterval(() => {
+                if (numEl) numEl.textContent = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+            }, 45);
+
+            const [resp] = await Promise.all([
+                reqPromise,
+                new Promise(r => setTimeout(r, 340))
+            ]);
+
+            clearInterval(animInterval);
+            const rolled = Number(resp.rolled ?? 0);
+            if (numEl) numEl.textContent = String(rolled).padStart(2, '0');
+            if (subEl) subEl.textContent = `TARGET ${diceDirection === 'over' ? '>' : '<'} ${targetVal}`;
+
+            if (resp.won) {
+                if (cube) cube.classList.add('win-glow');
+                document.getElementById('dice-status').textContent = `Выпало ${rolled}! Победа +${resp.payout} BSK (${Number(resp.mult).toFixed(2)}x)`;
+                pushHist('dice-history', 'win', `+${resp.delta}`);
+                playWinSound();
+            } else {
+                if (cube) cube.classList.add('lose-glow');
+                document.getElementById('dice-status').textContent = `Выпало ${rolled}. Проигрыш ${resp.delta} BSK`;
+                pushHist('dice-history', 'lose', `${resp.delta}`);
+                playLoseSound();
+            }
+        } catch (err) {
+            clearInterval(animInterval);
+            if (subEl) subEl.textContent = '0–99 RNG';
+            document.getElementById('dice-status').textContent = err.message || 'Ошибка броска';
+        } finally {
+            diceSpinning = false;
+            btn.disabled = false;
+        }
+    }
+
     let lastLeaderboardCache = [];
 
     function renderRealLeaderboardFromServer(rows) {
@@ -4367,8 +4661,8 @@
             nav_rules: 'Правила', nav_profile: 'Профиль', nav_auth: 'Войти / Регистрация',
             nav_stats: 'Статистика и Уровень', nav_orders: 'Мои заявки', top_title: '🏆 Топ игроков',
             btn_deposit: 'Пополнить', btn_withdraw: 'Вывод', hero_title: 'Добро пожаловать в BOSS ROYAL',
-            hero_desc: 'Играйте в авторские игры, повышайте уровень аккаунта каждые 500 BSK пополнений и выводите выигрыши в USDT (TRC20) или TON.',
-            hero_bonus: '🎁 Забрать приветственный бонус 50 BSK', cat_games: '🎮 Игры (4)', cat_cases: '🎁 Кейсы',
+            hero_desc: 'Играйте в авторские игры, повышайте уровень аккаунта каждые 500 BSK пополнений и выводите выигрыши в любое время.',
+            hero_bonus: '🎁 Забрать приветственный бонус 50 BSK', cat_games: '🎮 Игры (5)', cat_cases: '🎁 Кейсы',
             set_title: 'Настройки', set_lang: 'Язык сайта', set_theme: 'Тема оформления',
             set_sfx: 'Звуковые эффекты', set_music: 'Музыка казино (Плейлист)', rules_title: 'Правила платформы BOSS ROYAL'
         },
@@ -4377,8 +4671,8 @@
             nav_rules: 'Rules', nav_profile: 'Profile', nav_auth: 'Login / Register',
             nav_stats: 'Stats & Level', nav_orders: 'My Requests', top_title: '🏆 Top Players',
             btn_deposit: 'Deposit', btn_withdraw: 'Withdraw', hero_title: 'Welcome to BOSS ROYAL',
-            hero_desc: 'Play original games, level up every 500 BSK deposited, and withdraw winnings in USDT (TRC20) or TON.',
-            hero_bonus: '🎁 Claim 50 BSK Welcome Bonus', cat_games: '🎮 Games (4)', cat_cases: '🎁 Cases',
+            hero_desc: 'Play original games, level up every 500 BSK deposited, and withdraw winnings anytime.',
+            hero_bonus: '🎁 Claim 50 BSK Welcome Bonus', cat_games: '🎮 Games (5)', cat_cases: '🎁 Cases',
             set_title: 'Settings', set_lang: 'Site Language', set_theme: 'Theme',
             set_sfx: 'Sound Effects', set_music: 'Casino Music (Playlist)', rules_title: 'BOSS ROYAL Platform Rules'
         },
@@ -4387,8 +4681,8 @@
             nav_rules: 'Правила', nav_profile: 'Профіль', nav_auth: 'Увійти / Реєстрація',
             nav_stats: 'Статистика та Рівень', nav_orders: 'Мої заявки', top_title: '🏆 Топ гравців',
             btn_deposit: 'Поповнити', btn_withdraw: 'Вивід', hero_title: 'Ласкаво просимо до BOSS ROYAL',
-            hero_desc: 'Грайте в авторські ігри, підвищуйте рівень акаунта кожні 500 BSK поповнень та виводьте виграші у USDT (TRC20) або TON.',
-            hero_bonus: '🎁 Забрати вітальний бонус 50 BSK', cat_games: '🎮 Ігри (4)', cat_cases: '🎁 Кейси',
+            hero_desc: 'Грайте в авторські ігри, підвищуйте рівень акаунта кожні 500 BSK поповнень та виводьте виграші будь-коли.',
+            hero_bonus: '🎁 Забрати вітальний бонус 50 BSK', cat_games: '🎮 Ігри (5)', cat_cases: '🎁 Кейси',
             set_title: 'Налаштування', set_lang: 'Мова сайту', set_theme: 'Тема оформлення',
             set_sfx: 'Звукові ефекти', set_music: 'Музика казино (Плейлист)', rules_title: 'Правила платформи BOSS ROYAL'
         }
@@ -4461,6 +4755,7 @@
         renderRoulStrip();
         applyWheelPocket(0);
         drawCrashGraph(1.0, false);
+        updateDiceCalculator();
         updateTonLabels();
         updateSettingsButtons();
         fetchLiveTonPrice();

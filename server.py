@@ -449,210 +449,183 @@ def process_telegram_updates(st: dict) -> bool:
                         st["siteNotice"] = txt[:240]
                         changed = True
                         send_admin_panel(chat_id, f"✅ <b>Текст заглушки обновлён:</b>\n<i>«{st['siteNotice']}»</i>")
-                    send_control_dashboard(chat_id, st)
+                    send_control_dashboard(chat_id, st, ensure_reply_kb=False)
                     continue
 
-                if txt in ("/start", "/admin", "/menu"):
-                    _awaiting_notice_chats.discard(chat_id)
+                if txt in ("/start", "/panel", "/menu", "🎛 Панель управления"):
                     send_control_dashboard(chat_id, st, ensure_reply_kb=True)
-                elif txt == "🎛 Панель управления":
-                    _awaiting_notice_chats.discard(chat_id)
-                    send_control_dashboard(chat_id, st)
-                elif txt in ("🟢 Включить сайт", "🟢 Сайт: ОТКРЫТ"):
-                    _awaiting_notice_chats.discard(chat_id)
-                    note = _apply_site_mode(st, "open")
+                elif txt in ("🟢 Включить сайт", "/site_on"):
+                    msg_res = _apply_site_mode(st, "open")
                     changed = True
-                    send_admin_panel(chat_id, note)
-                    send_control_dashboard(chat_id, st)
-                elif txt in ("🔴 Выключить сайт", "🔴 Тех. неполадки"):
-                    _awaiting_notice_chats.discard(chat_id)
-                    note = _apply_site_mode(st, "maintenance")
+                    send_admin_panel(chat_id, msg_res)
+                    send_control_dashboard(chat_id, st, ensure_reply_kb=False)
+                elif txt in ("🔴 Выключить сайт", "/site_off"):
+                    msg_res = _apply_site_mode(st, "maintenance")
                     changed = True
-                    send_admin_panel(chat_id, note)
-                    send_control_dashboard(chat_id, st)
-                elif txt in ("🛠 Режим обновления", "🛠 Обновление сайта"):
-                    _awaiting_notice_chats.discard(chat_id)
-                    note = _apply_site_mode(st, "updating")
+                    send_admin_panel(chat_id, msg_res)
+                    send_control_dashboard(chat_id, st, ensure_reply_kb=False)
+                elif txt in ("🛠 Режим обновления", "/site_update"):
+                    msg_res = _apply_site_mode(st, "updating")
                     changed = True
-                    send_admin_panel(chat_id, note)
-                    send_control_dashboard(chat_id, st)
-                elif txt == "✏️ Текст на сайте":
+                    send_admin_panel(chat_id, msg_res)
+                    send_control_dashboard(chat_id, st, ensure_reply_kb=False)
+                elif txt in ("✏️ Текст на сайте", "/site_notice"):
                     _awaiting_notice_chats.add(chat_id)
                     send_admin_panel(
                         chat_id,
-                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).\n"
-                        "Например: <i>«Обновляем игры и баланс, вернёмся через 10 минут!»</i>\n\n"
-                        "Напишите <code>отмена</code>, чтобы оставить текущий текст.",
+                        "✏️ <b>Отправьте следующим сообщением новый текст для экрана заглушки на сайте</b>\n<i>(или напишите «отмена» для отмены)</i>."
                     )
-                elif txt.startswith("/notice "):
-                    new_notice = txt[8:].strip()[:240]
-                    if new_notice:
-                        st["siteNotice"] = new_notice
-                        changed = True
-                        send_admin_panel(chat_id, f"📢 <b>Текст заглушки обновлён:</b>\n<i>«{new_notice}»</i>")
-                        send_control_dashboard(chat_id, st)
-                elif txt == "📊 Статистика":
+                elif txt in ("📊 Статистика", "/stats"):
                     send_admin_panel(chat_id, _format_stats_summary(st))
-                elif txt in ("⏳ Заявки", "⏳ Ожидающие заявки"):
+                elif txt in ("⏳ Заявки", "/orders"):
                     o_txt, o_kb = _format_pending_orders(st)
                     send_admin_panel(chat_id, o_txt, inline_markup=o_kb)
-                elif txt == "🏆 Топ игроков":
+                elif txt in ("🏆 Топ игроков", "/top"):
                     send_admin_panel(chat_id, _format_top_players(st))
+                elif txt.startswith("/site_notice "):
+                    new_n = txt[len("/site_notice "):].strip()
+                    if new_n:
+                        st["siteNotice"] = new_n[:240]
+                        changed = True
+                        send_admin_panel(chat_id, f"✅ Текст уведомления обновлён: <i>{st['siteNotice']}</i>")
             continue
 
         cq = upd.get("callback_query")
         if not cq:
             continue
 
+        cq_id = cq.get("id")
         from_user = cq.get("from") or {}
         sender_id = str(from_user.get("id", ""))
-        cq_id = cq.get("id")
-        data = str(cq.get("data") or "")
-        msg_obj = cq.get("message") or {}
-        chat_id = str((msg_obj.get("chat") or {}).get("id") or "")
-        msg_id = msg_obj.get("message_id")
+        cq_msg = cq.get("message") or {}
+        cq_chat_id = str((cq_msg.get("chat") or {}).get("id") or TG_ADMIN_ID)
+        cq_msg_id = cq_msg.get("message_id")
+        data_str = str(cq.get("data") or "")
 
         if sender_id != TG_ADMIN_ID:
             if cq_id:
-                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Доступ запрещён", "show_alert": True})
+                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Нет прав доступа", "show_alert": True})
             continue
 
-        if ":" not in data:
-            continue
-        action, arg = data.split(":", 1)
-
-        if action == "site":
-            if arg in ("open", "maintenance", "updating"):
-                _apply_site_mode(st, arg)
+        if data_str.startswith("site:"):
+            action = data_str.split(":", 1)[1]
+            if action in ("open", "maintenance", "updating"):
+                _apply_site_mode(st, action)
                 changed = True
-                toast = {
-                    "open": "🟢 Сайт включён",
-                    "maintenance": "🔴 Сайт выключен (тех. неполадки)",
-                    "updating": "🛠 Включён режим обновления",
-                }[arg]
                 if cq_id:
-                    tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": toast})
-                if chat_id and msg_id:
-                    p_txt, p_kb = _format_control_panel(st)
+                    tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Статус сайта обновлён"})
+                p_txt, p_kb = _format_control_panel(st)
+                if cq_msg_id:
                     tg_api_call(
                         "editMessageText",
                         {
-                            "chat_id": chat_id,
-                            "message_id": msg_id,
+                            "chat_id": cq_chat_id,
+                            "message_id": cq_msg_id,
                             "text": p_txt,
                             "parse_mode": "HTML",
                             "reply_markup": p_kb,
                         },
                     )
-                continue
-            if arg == "edit_notice":
-                if chat_id:
-                    _awaiting_notice_chats.add(chat_id)
+            elif action == "edit_notice":
+                _awaiting_notice_chats.add(cq_chat_id)
                 if cq_id:
-                    tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Отправьте новый текст сообщением"})
-                if chat_id:
-                    send_admin_panel(
-                        chat_id,
-                        "✏️ <b>Отправьте новый текст для экрана блокировки сайта</b> (до 240 символов).\n"
-                        "Напишите <code>отмена</code> для отмены.",
-                    )
-                continue
-
-        if action == "panel":
-            if cq_id:
-                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id})
-            if not (chat_id and msg_id):
-                continue
-            if arg == "refresh":
-                p_txt, p_kb = _format_control_panel(st)
-                tg_api_call(
-                    "editMessageText",
-                    {"chat_id": chat_id, "message_id": msg_id, "text": p_txt, "parse_mode": "HTML", "reply_markup": p_kb},
-                )
-            elif arg == "orders":
-                o_txt, o_kb = _format_pending_orders(st)
-                tg_api_call(
-                    "editMessageText",
-                    {"chat_id": chat_id, "message_id": msg_id, "text": o_txt, "parse_mode": "HTML", "reply_markup": o_kb},
-                )
-            elif arg == "stats":
-                tg_api_call(
-                    "editMessageText",
-                    {
-                        "chat_id": chat_id,
-                        "message_id": msg_id,
-                        "text": _format_stats_summary(st),
-                        "parse_mode": "HTML",
-                        "reply_markup": {"inline_keyboard": [[{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}]]},
-                    },
-                )
-            elif arg == "top":
-                tg_api_call(
-                    "editMessageText",
-                    {
-                        "chat_id": chat_id,
-                        "message_id": msg_id,
-                        "text": _format_top_players(st),
-                        "parse_mode": "HTML",
-                        "reply_markup": {"inline_keyboard": [[{"text": "🔙 В панель управления", "callback_data": "panel:refresh"}]]},
-                    },
+                    tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Отправьте текст следующим сообщением"})
+                send_admin_panel(
+                    cq_chat_id,
+                    "✏️ <b>Отправьте следующим сообщением новый текст для экрана заглушки на сайте</b>\n<i>(или напишите «отмена» для отмены)</i>."
                 )
             continue
 
-        req_id = arg
+        if data_str.startswith("panel:"):
+            sub = data_str.split(":", 1)[1]
+            if cq_id:
+                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Обновлено"})
+            if sub == "refresh":
+                p_txt, p_kb = _format_control_panel(st)
+                if cq_msg_id:
+                    tg_api_call(
+                        "editMessageText",
+                        {
+                            "chat_id": cq_chat_id,
+                            "message_id": cq_msg_id,
+                            "text": p_txt,
+                            "parse_mode": "HTML",
+                            "reply_markup": p_kb,
+                        },
+                    )
+            elif sub == "orders":
+                o_txt, o_kb = _format_pending_orders(st)
+                send_admin_panel(cq_chat_id, o_txt, inline_markup=o_kb)
+            elif sub == "stats":
+                send_admin_panel(cq_chat_id, _format_stats_summary(st))
+            elif sub == "top":
+                send_admin_panel(cq_chat_id, _format_top_players(st))
+            continue
+
+        if ":" not in data_str:
+            continue
+
+        action, req_id = data_str.split(":", 1)
         order = st.get("orders", {}).get(req_id)
         if not order:
             if cq_id:
-                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Заявка не найдена"})
+                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": "Заявка не найдена", "show_alert": True})
             continue
 
         if order.get("status") != "pending":
             if cq_id:
-                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": f"Уже обработана: {order.get('status')}"})
+                tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": f"Уже обработано: {order.get('status')}", "show_alert": True})
             continue
 
-        pid = order.get("playerId")
-        player = st.setdefault("players", {}).get(pid)
-        if not player:
-            player = _default_player(pid)
-            st["players"][pid] = player
-
-        coins = int(order.get("coins", 0))
+        changed = True
+        player_id = order.get("playerId", "")
+        coins = max(0, int(order.get("coins", 0)))
+        pl = st.get("players", {}).get(player_id)
 
         if action == "dep_ok":
             order["status"] = "done"
-            player["balance"] = min(MAX_BALANCE, int(player.get("balance", 0)) + coins)
-            player["totalDepositedBsk"] = int(player.get("totalDepositedBsk", 0)) + coins
-            changed = True
-            note = f"Начислено +{coins} BSK"
+            if pl is not None:
+                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + coins)
+                pl["totalDepositedBsk"] = int(pl.get("totalDepositedBsk", 0)) + coins
+                pl["lastActive"] = int(_now())
+                if pl.get("email"):
+                    u = st.get("users", {}).get(pl["email"])
+                    if u:
+                        u["balance"] = pl["balance"]
+                        u["totalDepositedBsk"] = pl["totalDepositedBsk"]
+            new_text = (cq_msg.get("text") or "") + f"\n\n✅ <b>ПОДТВЕРЖДЕНО (+{coins} BSK начислено)</b>"
+            answer_text = f"Зачислено +{coins} BSK игроку {player_id}"
         elif action == "dep_no":
             order["status"] = "rejected"
-            changed = True
-            note = "Пополнение отклонено"
+            new_text = (cq_msg.get("text") or "") + "\n\n❌ <b>ОТКЛОНЕНО</b>"
+            answer_text = "Заявка на пополнение отклонена"
         elif action == "wd_ok":
             order["status"] = "done"
-            changed = True
-            note = "Вывод подтверждён"
+            new_text = (cq_msg.get("text") or "") + "\n\n✅ <b>ВЫПЛАТА ПОДТВЕРЖДЕНА</b>"
+            answer_text = "Вывод подтверждён"
         elif action == "wd_no":
             order["status"] = "rejected"
-            player["balance"] = min(MAX_BALANCE, int(player.get("balance", 0)) + coins)
-            changed = True
-            note = f"Вывод отклонён, возвращено {coins} BSK"
+            if pl is not None:
+                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + coins)
+                pl["lastActive"] = int(_now())
+                if pl.get("email"):
+                    u = st.get("users", {}).get(pl["email"])
+                    if u:
+                        u["balance"] = pl["balance"]
+            new_text = (cq_msg.get("text") or "") + f"\n\n❌ <b>ОТКЛОНЕНО ({coins} BSK возвращено игроку)</b>"
+            answer_text = f"Вывод отклонён, {coins} BSK возвращены"
         else:
             continue
 
         if cq_id:
-            tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": note})
-
-        if chat_id and msg_id:
-            old_txt = msg_obj.get("text") or ""
-            status_ru = "✅ ПОДТВЕРЖДЕНО" if order["status"] == "done" else "❌ ОТКЛОНЕНО"
+            tg_api_call("answerCallbackQuery", {"callback_query_id": cq_id, "text": answer_text})
+        if cq_msg_id:
             tg_api_call(
                 "editMessageText",
                 {
-                    "chat_id": chat_id,
-                    "message_id": msg_id,
-                    "text": f"{old_txt}\n\n<b>Статус:</b> {status_ru} ({note})",
+                    "chat_id": cq_chat_id,
+                    "message_id": cq_msg_id,
+                    "text": new_text,
                     "parse_mode": "HTML",
                 },
             )
@@ -660,799 +633,1030 @@ def process_telegram_updates(st: dict) -> bool:
     return changed
 
 
+def _tg_polling_loop() -> None:
+    while True:
+        try:
+            with _state_lock:
+                st = _load_state_unlocked()
+                if process_telegram_updates(st):
+                    save_state(st)
+        except Exception:
+            pass
+        time.sleep(2.5)
+
+
+def get_or_create_player(st: dict, player_id: str, nick: str | None = None, email: str | None = None) -> dict:
+    clean_id = (player_id or "Guest_anon").strip()[:80]
+    players = st.setdefault("players", {})
+    if clean_id not in players:
+        players[clean_id] = _default_player(clean_id, nick=nick, email=email)
+    pl = players[clean_id]
+    pl["lastActive"] = int(_now())
+    if nick and not pl.get("email"):
+        pl["nick"] = nick.strip()[:24]
+    if email:
+        pl["email"] = email.strip().lower()
+    return pl
+
+
+def _resolve_session_user(st: dict, token: str | None) -> dict | None:
+    if not token:
+        return None
+    tok = token.strip()
+    if not tok:
+        return None
+    tok_map = st.get("tokens", {})
+    entry = tok_map.get(tok)
+    if not isinstance(entry, dict):
+        return None
+    exp = float(entry.get("exp", 0))
+    if exp <= _now():
+        tok_map.pop(tok, None)
+        return None
+    email = str(entry.get("email") or "").strip().lower()
+    if not email:
+        return None
+    return st.get("users", {}).get(email)
+
+
+def _issue_session_token(st: dict, email: str) -> str:
+    clean_email = email.strip().lower()
+    tok = secrets.token_urlsafe(32)
+    st.setdefault("tokens", {})[tok] = {
+        "email": clean_email,
+        "exp": _now() + 60 * 60 * 24 * 30,
+    }
+    return tok
+
+
+def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
+    email = user["email"]
+    nick = user["nick"]
+    canonical_pid = f"{nick} ({email})"
+    pl_canon = get_or_create_player(st, canonical_pid, nick=nick, email=email)
+
+    if player_id and player_id != canonical_pid and player_id in st.get("players", {}):
+        old_pl = st["players"][player_id]
+        if not old_pl.get("email") or old_pl.get("email") == email:
+            pl_canon["balance"] = min(
+                MAX_BALANCE,
+                max(int(pl_canon.get("balance", 0)), int(old_pl.get("balance", 0)))
+            )
+            pl_canon["totalDepositedBsk"] = max(
+                int(pl_canon.get("totalDepositedBsk", 0)),
+                int(old_pl.get("totalDepositedBsk", 0))
+            )
+            pl_canon["rounds"] = max(int(pl_canon.get("rounds", 0)), int(old_pl.get("rounds", 0)))
+            pl_canon["wins"] = max(int(pl_canon.get("wins", 0)), int(old_pl.get("wins", 0)))
+            pl_canon["welcomeClaimed"] = bool(pl_canon.get("welcomeClaimed")) or bool(old_pl.get("welcomeClaimed"))
+            old_pl["balance"] = pl_canon["balance"]
+            old_pl["totalDepositedBsk"] = pl_canon["totalDepositedBsk"]
+            old_pl["rounds"] = pl_canon["rounds"]
+            old_pl["wins"] = pl_canon["wins"]
+            old_pl["welcomeClaimed"] = pl_canon["welcomeClaimed"]
+            old_pl["email"] = email
+            old_pl["nick"] = nick
+
+    pl_canon["balance"] = min(MAX_BALANCE, max(0, int(user.get("balance", pl_canon.get("balance", 0)))))
+    pl_canon["welcomeClaimed"] = bool(user.get("welcomeClaimed", pl_canon.get("welcomeClaimed", False)))
+    pl_canon["totalDepositedBsk"] = max(0, int(user.get("totalDepositedBsk", pl_canon.get("totalDepositedBsk", 0))))
+    pl_canon["rounds"] = max(0, int(user.get("rounds", pl_canon.get("rounds", 0))))
+    pl_canon["wins"] = max(0, int(user.get("wins", pl_canon.get("wins", 0))))
+    user["balance"] = pl_canon["balance"]
+    user["welcomeClaimed"] = pl_canon["welcomeClaimed"]
+    user["totalDepositedBsk"] = pl_canon["totalDepositedBsk"]
+    user["rounds"] = pl_canon["rounds"]
+    user["wins"] = pl_canon["wins"]
+    return pl_canon
+
+
 def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
-    players = st.get("players", {})
     items = []
-    for pid, p in players.items():
+    for p in st.get("players", {}).values():
         if not isinstance(p, dict):
             continue
         bal = max(0, int(p.get("balance", 0)))
         rounds = max(0, int(p.get("rounds", 0)))
-        wins = max(0, int(p.get("wins", 0)))
         dep = max(0, int(p.get("totalDepositedBsk", 0)))
-        if rounds <= 0 and dep <= 0:
+        if bal == 0 and rounds == 0 and dep == 0:
             continue
-        raw_nick = str(p.get("nick") or "").strip()
-        if not raw_nick:
-            raw_nick = str(pid).split("@")[0]
-        nick = raw_nick[:24] or "Player"
         lvl = (dep // 500) + 1
         items.append({
-            "nick": nick,
-            "level": lvl,
+            "nick": str(p.get("nick") or "Player")[:24],
             "balance": bal,
-            "score": bal + wins * 25 + dep // 2,
+            "level": lvl,
+            "rounds": rounds,
         })
-    items.sort(key=lambda x: (x["score"], x["balance"], x["level"]), reverse=True)
-    return [
-        {"nick": x["nick"], "level": x["level"], "balance": x["balance"]}
-        for x in items[:limit]
-    ]
+    items.sort(key=lambda x: (x["balance"], x["level"], x["rounds"]), reverse=True)
+    return items[:limit]
 
 
-def resolve_session(st: dict, token: str | None, fallback_player_id: str | None = None) -> tuple[str, dict | None, dict]:
-    now = _now()
-    tokens = st.setdefault("tokens", {})
-    expired = [k for k, v in tokens.items() if float(v.get("exp", 0)) < now]
-    for k in expired:
-        tokens.pop(k, None)
-
-    if token:
-        if token in tokens:
-            t_info = tokens[token]
-            pid = t_info["playerId"]
-            player = st.setdefault("players", {}).get(pid)
-            if not player:
-                player = _default_player(pid, email=t_info.get("email"))
-                st["players"][pid] = player
-            player["lastActive"] = int(now)
-            email = t_info.get("email")
-            user_obj = st.get("users", {}).get(email) if email else None
-            return pid, user_obj, player
-        fallback_player_id = None
-
-    pid = (fallback_player_id or "").strip()[:64]
-    if not pid or (not pid.startswith("Guest_") and "@" not in pid):
-        pid = "Guest_" + secrets.token_hex(4)
-    player = st.setdefault("players", {}).get(pid)
-    if not player:
-        player = _default_player(pid)
-        st["players"][pid] = player
-    player["lastActive"] = int(now)
-    return pid, None, player
+def _card_value(rank: str) -> int:
+    if rank == "A":
+        return 11
+    if rank in ("K", "Q", "J", "10"):
+        return 10
+    return int(rank)
 
 
-def _bj_deck() -> list[dict]:
-    suits = ["♠", "♥", "♦", "♣"]
-    ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
-    deck = [{"suit": s, "rank": r} for s in suits for r in ranks]
-    random.shuffle(deck)
-    return deck
-
-
-def _bj_score(hand: list[dict]) -> int:
-    total = 0
-    aces = 0
-    for c in hand:
-        r = c["rank"]
-        if r in ("J", "Q", "K"):
-            total += 10
-        elif r == "A":
-            total += 11
-            aces += 1
-        else:
-            total += int(r)
+def _hand_total(hand: list[dict]) -> int:
+    total = sum(_card_value(c["rank"]) for c in hand)
+    aces = sum(1 for c in hand if c["rank"] == "A")
     while total > 21 and aces > 0:
         total -= 10
         aces -= 1
     return total
 
 
-def _generate_crash_point() -> float:
-    r = random.random()
-    if r < 0.05:
-        return 1.00
-    raw = 0.95 / max(0.001, 1.0 - r)
-    return round(min(25.0, max(1.08, raw)), 2)
+def _new_deck() -> list[dict]:
+    ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+    suits = ["♠", "♥", "♦", "♣"]
+    deck = [{"rank": r, "suit": s} for s in suits for r in ranks]
+    random.shuffle(deck)
+    return deck
+
+
+def _settle_bj_stand(pl: dict, game: dict) -> dict:
+    deck = game["deck"]
+    p_hand = game["pHand"]
+    d_hand = game["dHand"]
+    bet = game["bet"]
+
+    while _hand_total(d_hand) < 17:
+        if not deck:
+            deck = _new_deck()
+        d_hand.append(deck.pop())
+
+    p_pts = _hand_total(p_hand)
+    d_pts = _hand_total(d_hand)
+
+    pl["rounds"] = int(pl.get("rounds", 0)) + 1
+    if d_pts > 21 or p_pts > d_pts:
+        payout = bet * 2
+        pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+        pl["wins"] = int(pl.get("wins", 0)) + 1
+        outcome = "win"
+        delta = payout - bet
+        msg = f"Победа! +{payout} BSK"
+    elif p_pts == d_pts:
+        pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + bet)
+        outcome = "push"
+        delta = 0
+        msg = "Ничья — ставка возвращена"
+    else:
+        outcome = "lose"
+        delta = -bet
+        msg = f"Дилер выиграл ({d_pts} против {p_pts})"
+
+    if pl.get("email"):
+        u = load_state_user_ref(pl["email"])
+        if u:
+            u["balance"] = pl["balance"]
+            u["rounds"] = pl["rounds"]
+            u["wins"] = pl["wins"]
+
+    return {
+        "finished": True,
+        "outcome": outcome,
+        "delta": delta,
+        "msg": msg,
+        "pHand": p_hand,
+        "dHand": d_hand,
+        "pPts": p_pts,
+        "dPts": d_pts,
+        "balance": pl["balance"],
+    }
+
+
+def load_state_user_ref(email: str) -> dict | None:
+    return None
+
+
+def _mines_next_mult(mines_count: int, safe_opened: int) -> float:
+    safe_total = 25 - mines_count
+    mult = 1.0
+    for i in range(safe_opened):
+        rem_tiles = 25 - i
+        rem_safe = safe_total - i
+        if rem_safe <= 0:
+            break
+        mult *= (rem_tiles / rem_safe) * 0.96
+    return round(mult, 2)
+
+
+def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
+    headers = headers or {}
+    req_token = str(body.get("token") or headers.get("X-Session-Token") or headers.get("x-session-token") or "").strip()
+    with _state_lock:
+        st = _load_state_unlocked()
+        if process_telegram_updates(st):
+            save_state(st)
+
+        site_mode = st.get("siteMode", "open")
+        site_notice = st.get("siteNotice", "")
+        if site_mode != "open" and path not in ("/api/sync",):
+            return 503, {
+                "ok": False,
+                "error": site_notice or "Сайт временно на технических работах",
+                "siteMode": site_mode,
+                "siteNotice": site_notice,
+            }
+
+        session_user = _resolve_session_user(st, req_token)
+        player_id = str(body.get("playerId") or "Guest_anon").strip()[:80]
+        if session_user and (not player_id or player_id.startswith("Guest_")):
+            player_id = f"{session_user['nick']} ({session_user['email']})"
+
+        if path in ("/api/auth/register", "/api/auth/login", "/api/register", "/api/login"):
+            is_reg = path in ("/api/auth/register", "/api/register")
+            email = str(body.get("email") or body.get("username") or "").strip().lower()
+            password = str(body.get("password") or "")
+            nick = str(body.get("nick") or body.get("username") or "").strip()[:24]
+            lock_key = f"auth:{email or 'anon'}"
+            rem_lock = _check_login_lock(lock_key)
+            if rem_lock > 0:
+                return 429, {"ok": False, "error": f"Слишком много попыток входа. Повторите через {rem_lock} сек."}
+
+            if not email or "@" not in email or "." not in email.split("@")[-1]:
+                return 400, {"ok": False, "error": "Введите корректный Email."}
+            if len(password) < 6:
+                return 400, {"ok": False, "error": "Пароль должен содержать минимум 6 символов."}
+
+            users = st.setdefault("users", {})
+            if is_reg:
+                if len(nick) < 2:
+                    return 400, {"ok": False, "error": "Введите никнейм (минимум 2 символа)."}
+                if email in users:
+                    return 409, {"ok": False, "error": "Аккаунт с таким Email уже зарегистрирован."}
+                for existing_u in users.values():
+                    if str(existing_u.get("nick") or "").strip().lower() == nick.strip().lower():
+                        return 409, {"ok": False, "error": "Этот никнейм уже занят другим игроком."}
+                salt = secrets.token_hex(16)
+                guest_id = str(body.get("guestId") or player_id).strip()[:80]
+                guest_pl = st.get("players", {}).get(guest_id)
+                init_bal = 0
+                init_dep = 0
+                init_rounds = 0
+                init_wins = 0
+                init_welcome = False
+                if guest_pl and not guest_pl.get("email"):
+                    init_bal = min(MAX_BALANCE, max(0, int(guest_pl.get("balance", 0))))
+                    init_dep = max(0, int(guest_pl.get("totalDepositedBsk", 0)))
+                    init_rounds = max(0, int(guest_pl.get("rounds", 0)))
+                    init_wins = max(0, int(guest_pl.get("wins", 0)))
+                    init_welcome = bool(guest_pl.get("welcomeClaimed", False))
+                c_bal = min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0)))
+                c_dep = max(0, int(body.get("clientTotalDepositedBsk") or 0))
+                c_rounds = max(0, int(body.get("clientRounds") or 0))
+                c_wins = max(0, int(body.get("clientWins") or 0))
+                c_welcome = bool(body.get("clientWelcomeClaimed", False))
+                init_bal = max(init_bal, c_bal)
+                init_dep = max(init_dep, c_dep)
+                init_rounds = max(init_rounds, c_rounds)
+                init_wins = max(init_wins, c_wins)
+                init_welcome = bool(init_welcome or c_welcome)
+                users[email] = {
+                    "email": email,
+                    "nick": nick,
+                    "salt": salt,
+                    "passwordHash": _hash_password(password, salt),
+                    "balance": init_bal,
+                    "welcomeClaimed": init_welcome,
+                    "totalDepositedBsk": init_dep,
+                    "rounds": init_rounds,
+                    "wins": init_wins,
+                    "createdAt": int(_now()),
+                }
+                pl = _sync_player_with_user(st, player_id, users[email])
+                new_tok = _issue_session_token(st, email)
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "token": new_tok,
+                    "user": {"email": email, "nick": nick},
+                    "balance": pl["balance"],
+                    "welcomeClaimed": pl["welcomeClaimed"],
+                    "totalDepositedBsk": pl["totalDepositedBsk"],
+                    "rounds": pl["rounds"],
+                    "wins": pl["wins"],
+                }
+            else:
+                u = users.get(email)
+                if not u:
+                    _record_login_failure(lock_key)
+                    return 401, {"ok": False, "error": "Аккаунт не найден. Сначала зарегистрируйтесь."}
+                pw_hash = _hash_password(password, u["salt"])
+                if not hmac.compare_digest(pw_hash, u["passwordHash"]):
+                    locked_sec = _record_login_failure(lock_key)
+                    if locked_sec > 0:
+                        return 429, {"ok": False, "error": f"Слишком много неверных попыток. Вход заблокирован на {locked_sec} сек."}
+                    return 401, {"ok": False, "error": "Неверный пароль."}
+                _clear_login_failures(lock_key)
+                c_bal = min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0)))
+                c_dep = max(0, int(body.get("clientTotalDepositedBsk") or 0))
+                c_rounds = max(0, int(body.get("clientRounds") or 0))
+                c_wins = max(0, int(body.get("clientWins") or 0))
+                c_welcome = bool(body.get("clientWelcomeClaimed", False))
+                if c_bal > int(u.get("balance", 0)):
+                    u["balance"] = c_bal
+                if c_dep > int(u.get("totalDepositedBsk", 0)):
+                    u["totalDepositedBsk"] = c_dep
+                if c_rounds > int(u.get("rounds", 0)):
+                    u["rounds"] = c_rounds
+                if c_wins > int(u.get("wins", 0)):
+                    u["wins"] = c_wins
+                if c_welcome:
+                    u["welcomeClaimed"] = True
+                pl = _sync_player_with_user(st, player_id, u)
+                new_tok = _issue_session_token(st, email)
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "token": new_tok,
+                    "user": {"email": u["email"], "nick": u["nick"]},
+                    "balance": pl["balance"],
+                    "welcomeClaimed": pl["welcomeClaimed"],
+                    "totalDepositedBsk": pl["totalDepositedBsk"],
+                    "rounds": pl["rounds"],
+                    "wins": pl["wins"],
+                }
+
+        pl = get_or_create_player(st, player_id)
+        if session_user:
+            pl = _sync_player_with_user(st, player_id, session_user)
+
+        if path == "/api/bonus/welcome":
+            if pl.get("welcomeClaimed"):
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "alreadyClaimed": True,
+                    "welcomeClaimed": True,
+                    "balance": int(pl.get("balance", 0)),
+                }
+            pl["welcomeClaimed"] = True
+            pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + 50)
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["welcomeClaimed"] = True
+                u["balance"] = pl["balance"]
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "alreadyClaimed": False,
+                "welcomeClaimed": True,
+                "bonus": 50,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/orders/deposit":
+            last_ts = _last_order_ts.get(player_id, 0.0)
+            if _now() - last_ts < ORDER_COOLDOWN_SECONDS:
+                wait_s = int(ORDER_COOLDOWN_SECONDS - (_now() - last_ts)) + 1
+                return 429, {"ok": False, "error": f"Подождите {wait_s} сек. перед отправкой следующей заявки."}
+            req_id = str(body.get("reqId") or "").strip()[:24]
+            coins = int(body.get("coins") or 0)
+            pay_desc = str(body.get("payDesc") or "").strip()[:120]
+            sender_note = str(body.get("senderNote") or "Не указан").strip()[:80]
+            target_addr = str(body.get("targetAddr") or "").strip()[:100]
+            if not req_id or coins <= 0 or coins > 500_000:
+                return 400, {"ok": False, "error": "Некорректные данные заявки на пополнение."}
+            if len(sender_note) < 2 or sender_note == "Не указан":
+                return 400, {"ok": False, "error": "Укажите ваш ник или @username для идентификации платежа."}
+
+            order = {
+                "reqId": req_id,
+                "type": "deposit",
+                "playerId": player_id,
+                "senderNote": sender_note,
+                "payDesc": pay_desc,
+                "targetAddr": target_addr,
+                "coins": coins,
+                "summary": pay_desc,
+                "status": "pending",
+                "targetEmail": pl.get("email") or None,
+                "createdAt": int(_now()),
+            }
+            st.setdefault("orders", {})[req_id] = order
+            _last_order_ts[player_id] = _now()
+            save_state(st)
+            send_admin_order_message(order)
+            return 200, {"ok": True, "order": order, "balance": pl["balance"]}
+
+        if path == "/api/orders/withdraw":
+            last_ts = _last_order_ts.get(player_id, 0.0)
+            if _now() - last_ts < ORDER_COOLDOWN_SECONDS:
+                wait_s = int(ORDER_COOLDOWN_SECONDS - (_now() - last_ts)) + 1
+                return 429, {"ok": False, "error": f"Подождите {wait_s} сек. перед следующей заявкой на вывод."}
+            req_id = str(body.get("reqId") or "").strip()[:24]
+            coins = int(body.get("coins") or 0)
+            address = str(body.get("address") or "").strip()[:120]
+            network = str(body.get("network") or "USD (Tron TRC20)").strip()[:40]
+            ton_usd_rate = float(body.get("tonUsdRate") or 0.780796)
+            if not req_id or coins < MIN_WITHDRAW_BSK:
+                return 400, {"ok": False, "error": f"Минимальная сумма вывода — {MIN_WITHDRAW_BSK} BSK."}
+            if len(address) < 20:
+                return 400, {"ok": False, "error": "Укажите корректный адрес кошелька."}
+            if "TRC20" in network and not address.startswith("T"):
+                return 400, {"ok": False, "error": "Для сети Tron (TRC20) адрес должен начинаться на T."}
+            if int(pl.get("balance", 0)) < coins:
+                return 400, {"ok": False, "error": "Недостаточно BSK на балансе."}
+
+            net_usd = (coins * (1.0 - WITHDRAW_FEE_RATE)) * 0.01
+            if "TON" in network:
+                safe_rate = ton_usd_rate if ton_usd_rate > 0.01 else 0.780796
+                payout_str = f"≈ {net_usd / safe_rate:.4f} TON (${net_usd:.2f})"
+            else:
+                payout_str = f"${net_usd:.2f} USDT (Tron TRC20)"
+
+            pl["balance"] = int(pl.get("balance", 0)) - coins
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
+
+            order = {
+                "reqId": req_id,
+                "type": "withdraw",
+                "playerId": player_id,
+                "coins": coins,
+                "payoutStr": payout_str,
+                "network": network,
+                "address": address,
+                "summary": f"{payout_str} → {address}",
+                "status": "pending",
+                "targetEmail": pl.get("email") or None,
+                "createdAt": int(_now()),
+            }
+            st.setdefault("orders", {})[req_id] = order
+            _last_order_ts[player_id] = _now()
+            save_state(st)
+            send_admin_order_message(order)
+            return 200, {"ok": True, "order": order, "balance": pl["balance"]}
+
+        if path == "/api/games/bj/deal":
+            bet = int(body.get("bet") or 0)
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
+
+            deck = _new_deck()
+            p_hand = [deck.pop(), deck.pop()]
+            d_hand = [deck.pop(), deck.pop()]
+            p_pts = _hand_total(p_hand)
+            d_pts = _hand_total(d_hand)
+
+            if p_pts == 21 or d_pts == 21:
+                pl["rounds"] = int(pl.get("rounds", 0)) + 1
+                if p_pts == 21 and d_pts != 21:
+                    payout = int(math.floor(bet * 2.5))
+                    pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+                    pl["wins"] = int(pl.get("wins", 0)) + 1
+                    outcome, delta, msg = "win", payout - bet, f"BLACKJACK 3:2! +{payout} BSK"
+                elif d_pts == 21 and p_pts != 21:
+                    outcome, delta, msg = "lose", -bet, "Блэкджек у дилера"
+                else:
+                    pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + bet)
+                    outcome, delta, msg = "push", 0, "Двойной Блэкджек — ничья"
+
+                if pl.get("email") and pl["email"] in st.get("users", {}):
+                    u = st["users"][pl["email"]]
+                    u["balance"] = pl["balance"]
+                    u["rounds"] = pl["rounds"]
+                    u["wins"] = pl["wins"]
+
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "finished": True,
+                    "outcome": outcome,
+                    "delta": delta,
+                    "msg": msg,
+                    "pHand": p_hand,
+                    "dHand": d_hand,
+                    "pPts": p_pts,
+                    "dPts": d_pts,
+                    "balance": pl["balance"],
+                }
+
+            _active_bj[player_id] = {
+                "deck": deck,
+                "pHand": p_hand,
+                "dHand": d_hand,
+                "bet": bet,
+                "doubled": False,
+            }
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "finished": False,
+                "pHand": p_hand,
+                "dHand": d_hand,
+                "pPts": p_pts,
+                "dPts": _card_value(d_hand[0]["rank"]),
+                "canDouble": int(pl.get("balance", 0)) >= bet,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/bj/action":
+            action = str(body.get("action") or "")
+            game = _active_bj.get(player_id)
+            if not game:
+                return 400, {"ok": False, "error": "Нет активной раздачи Блэкджека."}
+
+            deck = game["deck"]
+            p_hand = game["pHand"]
+
+            if action == "double":
+                extra = game["bet"]
+                if int(pl.get("balance", 0)) < extra:
+                    return 400, {"ok": False, "error": "Недостаточно BSK для удвоения."}
+                pl["balance"] = int(pl.get("balance", 0)) - extra
+                game["bet"] *= 2
+                game["doubled"] = True
+                if pl.get("email") and pl["email"] in st.get("users", {}):
+                    st["users"][pl["email"]]["balance"] = pl["balance"]
+                if not deck:
+                    deck = _new_deck()
+                p_hand.append(deck.pop())
+                if _hand_total(p_hand) > 21:
+                    _active_bj.pop(player_id, None)
+                    pl["rounds"] = int(pl.get("rounds", 0)) + 1
+                    if pl.get("email") and pl["email"] in st.get("users", {}):
+                        st["users"][pl["email"]]["rounds"] = pl["rounds"]
+                    save_state(st)
+                    return 200, {
+                        "ok": True,
+                        "finished": True,
+                        "outcome": "lose",
+                        "delta": -game["bet"],
+                        "msg": f"Перебор ({_hand_total(p_hand)})! Проигрыш -{game['bet']} BSK",
+                        "pHand": p_hand,
+                        "dHand": game["dHand"],
+                        "pPts": _hand_total(p_hand),
+                        "dPts": _hand_total(game["dHand"]),
+                        "balance": pl["balance"],
+                    }
+                res_obj = _settle_bj_stand(pl, game)
+                _active_bj.pop(player_id, None)
+                save_state(st)
+                return 200, {"ok": True, **res_obj}
+
+            if action == "hit":
+                if not deck:
+                    deck = _new_deck()
+                p_hand.append(deck.pop())
+                p_pts = _hand_total(p_hand)
+                if p_pts > 21:
+                    _active_bj.pop(player_id, None)
+                    pl["rounds"] = int(pl.get("rounds", 0)) + 1
+                    if pl.get("email") and pl["email"] in st.get("users", {}):
+                        st["users"][pl["email"]]["rounds"] = pl["rounds"]
+                    save_state(st)
+                    return 200, {
+                        "ok": True,
+                        "finished": True,
+                        "outcome": "lose",
+                        "delta": -game["bet"],
+                        "msg": f"Перебор ({p_pts})! Проигрыш -{game['bet']} BSK",
+                        "pHand": p_hand,
+                        "dHand": game["dHand"],
+                        "pPts": p_pts,
+                        "dPts": _hand_total(game["dHand"]),
+                        "balance": pl["balance"],
+                    }
+                if p_pts == 21:
+                    res_obj = _settle_bj_stand(pl, game)
+                    _active_bj.pop(player_id, None)
+                    save_state(st)
+                    return 200, {"ok": True, **res_obj}
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "finished": False,
+                    "pHand": p_hand,
+                    "dHand": game["dHand"],
+                    "pPts": p_pts,
+                    "dPts": _card_value(game["dHand"][0]["rank"]),
+                    "canDouble": False,
+                    "balance": pl["balance"],
+                }
+
+            if action == "stand":
+                res_obj = _settle_bj_stand(pl, game)
+                _active_bj.pop(player_id, None)
+                save_state(st)
+                return 200, {"ok": True, **res_obj}
+
+            return 400, {"ok": False, "error": "Неизвестное действие."}
+
+        if path == "/api/games/roulette":
+            bet = int(body.get("bet") or 0)
+            pick = str(body.get("pick") or "red")
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if pick not in ("red", "black", "even", "zero"):
+                return 400, {"ok": False, "error": "Некорректный выбор исхода."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            pl["rounds"] = int(pl.get("rounds", 0)) + 1
+
+            num = random.randint(0, 36)
+            is_red = num in RED_NUMBERS
+            is_black = num != 0 and not is_red
+            color_ru = "ЗЕЛЁНОЕ (ZERO)" if num == 0 else ("КРАСНОЕ" if is_red else "ЧЁРНОЕ")
+
+            won = False
+            mult = 0
+            if pick == "red" and is_red:
+                won, mult = True, 2
+            elif pick == "black" and is_black:
+                won, mult = True, 2
+            elif pick == "even" and num != 0 and num % 2 == 0:
+                won, mult = True, 2
+            elif pick == "zero" and num == 0:
+                won, mult = True, 14
+
+            payout = bet * mult if won else 0
+            if won:
+                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+                pl["wins"] = int(pl.get("wins", 0)) + 1
+
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "num": num,
+                "colorRu": color_ru,
+                "won": won,
+                "payout": payout,
+                "delta": payout - bet,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/mines/start":
+            bet = int(body.get("bet") or 0)
+            mines_count = int(body.get("minesCount") or 5)
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if mines_count not in (3, 5, 8, 10):
+                return 400, {"ok": False, "error": "Недопустимое количество мин."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
+
+            mine_positions = set(random.sample(range(25), mines_count))
+            _active_mines[player_id] = {
+                "bet": bet,
+                "minesCount": mines_count,
+                "mines": mine_positions,
+                "opened": set(),
+                "mult": 1.0,
+            }
+            save_state(st)
+            return 200, {"ok": True, "balance": pl["balance"]}
+
+        if path == "/api/games/mines/open":
+            idx = int(body.get("index", -1))
+            game = _active_mines.get(player_id)
+            if not game:
+                return 400, {"ok": False, "error": "Нет активного раунда Mines."}
+            if idx < 0 or idx >= 25 or idx in game["opened"]:
+                return 400, {"ok": False, "error": "Некорректная клетка."}
+
+            if idx in game["mines"]:
+                all_mines = sorted(game["mines"])
+                bet_lost = game["bet"]
+                _active_mines.pop(player_id, None)
+                pl["rounds"] = int(pl.get("rounds", 0)) + 1
+                if pl.get("email") and pl["email"] in st.get("users", {}):
+                    u = st["users"][pl["email"]]
+                    u["balance"] = pl["balance"]
+                    u["rounds"] = pl["rounds"]
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "boom": True,
+                    "mines": all_mines,
+                    "delta": -bet_lost,
+                    "balance": pl["balance"],
+                }
+
+            game["opened"].add(idx)
+            safe_count = len(game["opened"])
+            mult = _mines_next_mult(game["minesCount"], safe_count)
+            game["mult"] = mult
+            est = int(math.floor(game["bet"] * mult))
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "boom": False,
+                "mult": mult,
+                "est": est,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/mines/cashout":
+            game = _active_mines.get(player_id)
+            if not game or len(game["opened"]) == 0:
+                return 400, {"ok": False, "error": "Откройте хотя бы одну безопасную клетку."}
+
+            payout = int(math.floor(game["bet"] * game["mult"]))
+            _active_mines.pop(player_id, None)
+            pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+            pl["rounds"] = int(pl.get("rounds", 0)) + 1
+            pl["wins"] = int(pl.get("wins", 0)) + 1
+
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
+            save_state(st)
+            return 200, {"ok": True, "payout": payout, "balance": pl["balance"]}
+
+        if path == "/api/games/crash/launch":
+            bet = int(body.get("bet") or 0)
+            auto_mult = float(body.get("autoMult") or 0.0)
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
+
+            r = random.random()
+            if r < 0.45:
+                planned_max = round(1.05 + random.random() * 0.85, 2)
+            elif r < 0.85:
+                planned_max = round(1.90 + random.random() * 2.10, 2)
+            else:
+                planned_max = round(4.00 + random.random() * 6.00, 2)
+
+            _active_crash[player_id] = {
+                "bet": bet,
+                "plannedMax": planned_max,
+                "autoMult": auto_mult,
+                "settled": False,
+            }
+            save_state(st)
+            return 200, {"ok": True, "plannedMax": planned_max, "balance": pl["balance"]}
+
+        if path == "/api/games/crash/finish":
+            game = _active_crash.get(player_id)
+            if not game or game.get("settled"):
+                return 400, {"ok": False, "error": "Раунд Crash уже завершён или не найден."}
+
+            game["settled"] = True
+            _active_crash.pop(player_id, None)
+            won = bool(body.get("won"))
+            req_mult = float(body.get("mult") or 1.0)
+            pl["rounds"] = int(pl.get("rounds", 0)) + 1
+
+            payout = 0
+            used_mult = min(req_mult, float(game["plannedMax"]))
+            if won:
+                auto_m = float(game.get("autoMult") or 0.0)
+                if auto_m >= 1.05 and auto_m < used_mult:
+                    used_mult = auto_m
+                used_mult = max(1.01, round(used_mult, 2))
+                payout = int(math.floor(game["bet"] * used_mult))
+                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+                pl["wins"] = int(pl.get("wins", 0)) + 1
+
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "won": won,
+                "mult": used_mult,
+                "payout": payout,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/dice":
+            bet = int(body.get("bet") or 0)
+            direction = str(body.get("direction") or "under")
+            target = int(body.get("target") or 50)
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if direction not in ("under", "over"):
+                return 400, {"ok": False, "error": "Некорректное направление броска."}
+            if target < 5 or target > 95:
+                return 400, {"ok": False, "error": "Порог должен быть в диапазоне от 5 до 95."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            pl["rounds"] = int(pl.get("rounds", 0)) + 1
+
+            win_count = (99 - target) if direction == "over" else target
+            clamped_wins = max(1, min(95, win_count))
+            mult = round(max(1.02, min(95.0, 96.0 / clamped_wins)), 2)
+
+            rolled = random.randint(0, 99)
+            won = (rolled > target) if direction == "over" else (rolled < target)
+            payout = int(math.floor(bet * mult)) if won else 0
+
+            if won:
+                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+                pl["wins"] = int(pl.get("wins", 0)) + 1
+
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "rolled": rolled,
+                "won": won,
+                "mult": mult,
+                "payout": payout,
+                "delta": payout - bet,
+                "balance": pl["balance"],
+            }
+
+        return 404, {"ok": False, "error": "Маршрут не найден."}
+
+
+def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -> tuple[int, dict]:
+    headers = headers or {}
+    req_token = str((query_params.get("token") or [None])[0] or headers.get("X-Session-Token") or headers.get("x-session-token") or "").strip()
+    with _state_lock:
+        st = _load_state_unlocked()
+        if process_telegram_updates(st):
+            save_state(st)
+
+        if path == "/api/sync":
+            player_id = str((query_params.get("playerId") or ["Guest_anon"])[0]).strip()[:80]
+            session_user = _resolve_session_user(st, req_token)
+            if session_user and (not player_id or player_id.startswith("Guest_")):
+                player_id = f"{session_user['nick']} ({session_user['email']})"
+
+            pl = get_or_create_player(st, player_id)
+            if session_user:
+                pl = _sync_player_with_user(st, player_id, session_user)
+
+            now_ts = int(_now())
+            real_online = sum(
+                1 for p in st.get("players", {}).values()
+                if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 180
+            )
+            orders_list = [
+                o for o in st.get("orders", {}).values()
+                if o.get("playerId") == player_id or (pl.get("email") and o.get("targetEmail") == pl.get("email"))
+            ]
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "authenticated": bool(session_user),
+                "user": ({"email": session_user["email"], "nick": session_user["nick"]} if session_user else None),
+                "balance": pl["balance"],
+                "welcomeClaimed": pl["welcomeClaimed"],
+                "totalDepositedBsk": pl["totalDepositedBsk"],
+                "rounds": pl["rounds"],
+                "wins": pl["wins"],
+                "orders": orders_list,
+                "leaderboard": build_real_leaderboard(st, limit=10),
+                "realOnline": max(1, real_online),
+                "siteMode": st.get("siteMode", "open"),
+                "siteNotice": st.get("siteNotice", ""),
+            }
+
+        return 404, {"ok": False, "error": "Неизвестный GET-маршрут."}
 
 
 class BossRoyalHandler(SimpleHTTPRequestHandler):
-    extensions_map = {
-        **SimpleHTTPRequestHandler.extensions_map,
-        ".m4a": "audio/mp4",
-        ".mp3": "audio/mpeg",
-        ".wav": "audio/wav",
-        ".ogg": "audio/ogg",
-    }
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(BASE_DIR), **kwargs)
 
-    def end_headers(self) -> None:
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
-        super().end_headers()
-
-    def translate_path(self, path: str) -> str:
-        parsed = urlparse(path)
-        clean = parsed.path
-        if clean in ("/", "/index.html", "/bossroyal", "/BossRoyal-v8.html", "/BossRoyal-v8_2.html", "/BossRoyal-v8_3.html", "/BossRoyal-v8_4.html"):
-            return str(HTML_FILE)
-        if clean in ("/favicon.png", "/favicon.ico") and FAVICON_FILE.exists():
-            return str(FAVICON_FILE)
-        rel = clean.lstrip("/")
-        target = (BASE_DIR / rel).resolve()
-        if BASE_DIR in target.parents and target.is_file():
-            return str(target)
-        return str(HTML_FILE)
+    def _client_ip(self) -> str:
+        xff = self.headers.get("X-Forwarded-For", "")
+        if xff:
+            return xff.split(",")[0].strip()
+        return self.client_address[0] if self.client_address else "unknown"
 
     def _send_json(self, code: int, payload: dict) -> None:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Session-Token")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         self.wfile.write(raw)
 
-    def _read_json_body(self) -> dict | None:
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            return None
-        if length <= 0 or length > 65_536:
-            return {}
-        try:
-            raw = self.rfile.read(length).decode("utf-8")
-            data = json.loads(raw)
-            return data if isinstance(data, dict) else None
-        except Exception:
-            return None
-
-    def _client_ip(self) -> str:
-        xff = str(self.headers.get("X-Forwarded-For") or "").strip()
-        if xff:
-            first_ip = xff.split(",")[0].strip()
-            if first_ip:
-                return first_ip[:64]
-        xri = str(self.headers.get("X-Real-IP") or "").strip()
-        if xri:
-            return xri[:64]
-        return self.client_address[0] if self.client_address else "127.0.0.1"
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Session-Token")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.end_headers()
 
     def do_GET(self) -> None:
-        if not allow_request(self._client_ip()):
-            self._send_json(429, {"ok": False, "error": "Too many requests"})
-            return
-
-        parsed = urlparse(self.path)
-        if parsed.path == "/api/sync":
-            qs = parse_qs(parsed.query)
-            token = self.headers.get("X-Session-Token") or (qs.get("token", [None])[0])
-            req_pid = (qs.get("playerId", [""])[0] or "").strip()
-
-            st = load_state()
-            tg_changed = process_telegram_updates(st)
-            pid, user_obj, player = resolve_session(st, token, req_pid)
-            if tg_changed:
-                save_state(st)
-
-            orders = [
-                o for o in st.get("orders", {}).values()
-                if o.get("playerId") == pid or (user_obj and o.get("email") == user_obj.get("email"))
-            ]
-            leaderboard = build_real_leaderboard(st, limit=10)
-            now_ts = int(_now())
-            real_online = sum(
-                1 for p in st.get("players", {}).values()
-                if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 180
-            )
-            self._send_json(
-                200,
-                {
-                    "ok": True,
-                    "siteMode": st.get("siteMode", "open"),
-                    "siteNotice": st.get("siteNotice", ""),
-                    "playerId": pid,
-                    "authenticated": bool(user_obj),
-                    "user": (
-                        {"email": user_obj["email"], "nick": user_obj["nick"]}
-                        if user_obj
-                        else None
-                    ),
-                    "balance": int(player.get("balance", 0)),
-                    "welcomeClaimed": bool(player.get("welcomeClaimed", False)),
-                    "totalDepositedBsk": int(player.get("totalDepositedBsk", 0)),
-                    "rounds": int(player.get("rounds", 0)),
-                    "wins": int(player.get("wins", 0)),
-                    "orders": orders[-30:],
-                    "leaderboard": leaderboard,
-                    "realOnline": max(1, real_online),
-                },
-            )
-            return
-
-        super().do_GET()
-
-    def do_POST(self) -> None:
-        if not allow_request(self._client_ip()):
-            self._send_json(429, {"ok": False, "error": "Too many requests"})
-            return
-
-        body = self._read_json_body()
-        if body is None:
-            self._send_json(400, {"ok": False, "error": "Invalid JSON"})
+        ip = self._client_ip()
+        if not allow_request(ip):
+            self._send_json(429, {"ok": False, "error": "Слишком много запросов. Подождите немного."})
             return
 
         parsed = urlparse(self.path)
         path = parsed.path
-        req_path_orig = path
-        token = self.headers.get("X-Session-Token") or body.get("token")
 
-        st = load_state()
-        process_telegram_updates(st)
-
-        site_mode = st.get("siteMode", "open")
-        if site_mode != "open" and path not in ("/api/auth/login", "/api/auth/register"):
-            self._send_json(
-                503,
-                {
-                    "ok": False,
-                    "siteMode": site_mode,
-                    "siteNotice": st.get("siteNotice", ""),
-                    "error": "Сайт временно закрыт на технические работы / обновление",
-                },
-            )
+        if path.startswith("/api/"):
+            code, data = handle_api_get(path, parse_qs(parsed.query), dict(self.headers))
+            self._send_json(code, data)
             return
 
-        pid, user_obj, player = resolve_session(st, token, body.get("playerId"))
-
-        if path == "/api/auth/register":
-            email = str(body.get("email") or "").strip().lower()
-            password = str(body.get("password") or "")
-            nick = str(body.get("nick") or "").strip()
-            if "@" not in email or "." not in email.split("@")[-1] or len(email) > 120:
-                self._send_json(400, {"ok": False, "error": "Введите корректный Email"})
+        if path in ("/", "/index.html", "/BossRoyal-v8_4.html"):
+            if not HTML_FILE.exists():
+                self.send_error(404, "BossRoyal-v8_4.html not found")
                 return
-            if len(password) < 6 or len(password) > 128:
-                self._send_json(400, {"ok": False, "error": "Пароль от 6 символов"})
-                return
-            if len(nick) < 2 or len(nick) > 20:
-                self._send_json(400, {"ok": False, "error": "Никнейм должен быть от 2 до 20 символов"})
-                return
-
-            users = st.setdefault("users", {})
-            if email in users:
-                self._send_json(409, {"ok": False, "error": "Email уже зарегистрирован"})
-                return
-
-            nick_norm = nick.lower()
-            for existing_u in users.values():
-                if str(existing_u.get("nick") or "").strip().lower() == nick_norm:
-                    self._send_json(409, {"ok": False, "error": "Этот никнейм уже занят другим игроком"})
-                    return
-            for p_key, p_item in st.get("players", {}).items():
-                if p_key != email and isinstance(p_item, dict):
-                    if str(p_item.get("nick") or "").strip().lower() == nick_norm:
-                        self._send_json(409, {"ok": False, "error": "Этот никнейм уже занят другим игроком"})
-                        return
-
-            salt = secrets.token_hex(16)
-            guest_key = str(body.get("guestId") or "").strip()[:64]
-            guest_player = st.get("players", {}).get(guest_key) if guest_key else None
-            sources = [p for p in (player, guest_player) if isinstance(p, dict)]
-
-            carried_balance = max([0] + [int(p.get("balance", 0)) for p in sources])
-            try:
-                cli_bal = int(body.get("clientBalance") or 0)
-            except (TypeError, ValueError):
-                cli_bal = 0
-            if carried_balance == 0 and 0 <= cli_bal <= 500:
-                carried_balance = cli_bal
-            carried_balance = min(MAX_BALANCE, max(0, carried_balance))
-
-            carried_welcome = any(bool(p.get("welcomeClaimed", False)) for p in sources)
-            carried_dep = max([0] + [int(p.get("totalDepositedBsk", 0)) for p in sources])
-            carried_rounds = max([0] + [int(p.get("rounds", 0)) for p in sources])
-            carried_wins = max([0] + [int(p.get("wins", 0)) for p in sources])
-
-            users[email] = {
-                "email": email,
-                "nick": nick,
-                "salt": salt,
-                "passHash": _hash_password(password, salt),
-                "playerId": email,
-            }
-            st.setdefault("players", {})[email] = {
-                "playerId": email,
-                "nick": nick,
-                "email": email,
-                "balance": carried_balance,
-                "welcomeClaimed": carried_welcome,
-                "totalDepositedBsk": carried_dep,
-                "rounds": carried_rounds,
-                "wins": carried_wins,
-                "lastActive": int(_now()),
-                "createdAt": int(_now()),
-            }
-            new_token = secrets.token_urlsafe(32)
-            st.setdefault("tokens", {})[new_token] = {
-                "playerId": email,
-                "email": email,
-                "exp": _now() + 86400 * 14,
-            }
-            save_state(st)
-            p_now = st["players"][email]
-            self._send_json(
-                200,
-                {
-                    "ok": True,
-                    "token": new_token,
-                    "user": {"email": email, "nick": nick},
-                    "balance": p_now["balance"],
-                    "welcomeClaimed": p_now["welcomeClaimed"],
-                    "totalDepositedBsk": p_now["totalDepositedBsk"],
-                    "rounds": p_now["rounds"],
-                    "wins": p_now["wins"],
-                },
-            )
+            content = HTML_FILE.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(content)
             return
 
-        if path == "/api/auth/login":
-            email = str(body.get("email") or "").strip().lower()
-            password = str(body.get("password") or "")
-            lock_key = f"{self._client_ip()}:{email}"
-            rem_lock = _check_login_lock(lock_key)
-            if rem_lock > 0:
-                self._send_json(429, {"ok": False, "error": f"Слишком много попыток входа. Подождите {rem_lock} сек."})
+        if path == "/favicon.png":
+            if FAVICON_FILE.exists():
+                data = FAVICON_FILE.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.end_headers()
+                self.wfile.write(data)
                 return
-            u = st.get("users", {}).get(email)
-            if not u:
-                locked_sec = _record_login_failure(lock_key)
-                err_txt = f"Неверная почта или пароль. Блокировка на {locked_sec} сек." if locked_sec else "Неверная почта или пароль"
-                self._send_json(401, {"ok": False, "error": err_txt})
-                return
-            expected = _hash_password(password, u["salt"])
-            if not hmac.compare_digest(expected, u["passHash"]):
-                locked_sec = _record_login_failure(lock_key)
-                err_txt = f"Неверная почта или пароль. Блокировка на {locked_sec} сек." if locked_sec else "Неверная почта или пароль"
-                self._send_json(401, {"ok": False, "error": err_txt})
-                return
-            _clear_login_failures(lock_key)
 
-            p_now = st.setdefault("players", {}).setdefault(email, _default_player(email, u["nick"], email))
-            p_now["lastActive"] = int(_now())
-            new_token = secrets.token_urlsafe(32)
-            st.setdefault("tokens", {})[new_token] = {
-                "playerId": email,
-                "email": email,
-                "exp": _now() + 86400 * 14,
-            }
-            save_state(st)
-            self._send_json(
-                200,
-                {
-                    "ok": True,
-                    "token": new_token,
-                    "user": {"email": email, "nick": u["nick"]},
-                    "balance": int(p_now.get("balance", 0)),
-                    "welcomeClaimed": bool(p_now.get("welcomeClaimed", False)),
-                    "totalDepositedBsk": int(p_now.get("totalDepositedBsk", 0)),
-                    "rounds": int(p_now.get("rounds", 0)),
-                    "wins": int(p_now.get("wins", 0)),
-                },
-            )
+        super().do_GET()
+
+    def do_POST(self) -> None:
+        ip = self._client_ip()
+        if not allow_request(ip):
+            self._send_json(429, {"ok": False, "error": "Слишком много запросов. Подождите немного."})
             return
 
-        if path in ("/api/register", "/api/login"):
-            mapped_body = dict(body)
-            if not mapped_body.get("email") and mapped_body.get("username"):
-                raw_u = str(mapped_body.get("username")).strip()
-                mapped_body["email"] = raw_u if "@" in raw_u else f"{raw_u}@bossroyal.local"
-            if not mapped_body.get("nick"):
-                mapped_body["nick"] = str(mapped_body.get("username") or mapped_body.get("email", "Player").split("@")[0]).strip()[:20]
-            body = mapped_body
-            path = "/api/auth/register" if req_path_orig == "/api/register" else "/api/auth/login"
-
-        if path == "/api/bonus/welcome":
-            linked_email = str(player.get("email") or (user_obj.get("email") if isinstance(user_obj, dict) else "") or "").strip().lower()
-            linked_player = st.get("players", {}).get(linked_email) if linked_email else None
-            already_claimed = bool(player.get("welcomeClaimed")) or bool(isinstance(linked_player, dict) and linked_player.get("welcomeClaimed"))
-            if already_claimed:
-                player["welcomeClaimed"] = True
-                if isinstance(linked_player, dict):
-                    linked_player["welcomeClaimed"] = True
-                    linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player.get("balance", 0))))
-                    player["balance"] = linked_player["balance"]
-                save_state(st)
-                self._send_json(200, {"ok": True, "alreadyClaimed": True, "balance": int(player.get("balance", 0)), "welcomeClaimed": True})
-                return
-            player["welcomeClaimed"] = True
-            player["balance"] = min(MAX_BALANCE, int(player.get("balance", 0)) + 50)
-            if isinstance(linked_player, dict) and linked_player is not player:
-                linked_player["welcomeClaimed"] = True
-                linked_player["balance"] = min(MAX_BALANCE, max(int(linked_player.get("balance", 0)), int(player["balance"])))
-                player["balance"] = linked_player["balance"]
-            save_state(st)
-            self._send_json(200, {"ok": True, "alreadyClaimed": False, "balance": int(player["balance"]), "welcomeClaimed": True})
+        parsed = urlparse(self.path)
+        length = int(self.headers.get("Content-Length") or "0")
+        if length <= 0 or length > 1_000_000:
+            self._send_json(400, {"ok": False, "error": "Некорректный размер запроса."})
             return
 
-        if path == "/api/orders/deposit":
-            order_key = f"dep:{pid}:{self._client_ip()}"
-            elapsed = _now() - _last_order_ts.get(order_key, 0.0)
-            if elapsed < ORDER_COOLDOWN_SECONDS:
-                wait_s = int(ORDER_COOLDOWN_SECONDS - elapsed) + 1
-                self._send_json(429, {"ok": False, "error": f"Слишком частые заявки. Подождите {wait_s} сек."})
-                return
-            _last_order_ts[order_key] = _now()
-            coins = int(body.get("coins") or 0)
-            sender_note = str(body.get("senderNote") or "").strip()
-            pay_desc = str(body.get("payDesc") or "").strip()
-            target_addr = str(body.get("targetAddr") or "").strip()
-            if coins <= 0 or coins > 1_000_000:
-                self._send_json(400, {"ok": False, "error": "Некорректная сумма пополнения"})
-                return
-            if len(sender_note) < 2 or sender_note.lower() in ("не указан", "none", "-") or not pay_desc or not target_addr:
-                self._send_json(400, {"ok": False, "error": "Заполните все обязательные поля пополнения"})
-                return
-            req_id = "D" + secrets.token_hex(4).upper()
-            order = {
-                "reqId": req_id,
-                "type": "deposit",
-                "playerId": pid,
-                "email": user_obj["email"] if user_obj else "",
-                "senderNote": sender_note[:120],
-                "payDesc": pay_desc[:120],
-                "targetAddr": target_addr[:120],
-                "coins": coins,
-                "status": "pending",
-                "createdAt": int(_now()),
-            }
-            st.setdefault("orders", {})[req_id] = order
-            save_state(st)
-            send_admin_order_message(order)
-            self._send_json(200, {"ok": True, "reqId": req_id, "order": order})
-            return
-
-        if path == "/api/orders/withdraw":
-            order_key = f"wd:{pid}:{self._client_ip()}"
-            elapsed = _now() - _last_order_ts.get(order_key, 0.0)
-            if elapsed < ORDER_COOLDOWN_SECONDS:
-                wait_s = int(ORDER_COOLDOWN_SECONDS - elapsed) + 1
-                self._send_json(429, {"ok": False, "error": f"Слишком частые заявки на вывод. Подождите {wait_s} сек."})
-                return
-            _last_order_ts[order_key] = _now()
-            coins = int(body.get("coins") or 0)
-            address = str(body.get("address") or "").strip()
-            network = str(body.get("network") or "").strip()
-            ton_usd_rate = float(body.get("tonUsdRate") or 0.780796)
-            if ton_usd_rate <= 0 or ton_usd_rate > 1000:
-                ton_usd_rate = 0.780796
-
-            if coins < MIN_WITHDRAW_BSK or coins > MAX_BALANCE:
-                self._send_json(400, {"ok": False, "error": f"Минимум для вывода: {MIN_WITHDRAW_BSK} BSK ($3.00)"})
-                return
-            if not network or not address:
-                self._send_json(400, {"ok": False, "error": "Выберите способ/сеть и введите адрес кошелька"})
-                return
-            if int(player.get("balance", 0)) < coins:
-                self._send_json(400, {"ok": False, "error": "Недостаточно BSK на балансе"})
-                return
-            if "TRC20" in network and (not address.startswith("T") or len(address) < 25):
-                self._send_json(400, {"ok": False, "error": "Некорректный Tron TRC20 адрес"})
-                return
-            if "TON" in network and len(address) < 20:
-                self._send_json(400, {"ok": False, "error": "Некорректный TON адрес"})
-                return
-
-            net_coins = coins * (1.0 - WITHDRAW_FEE_RATE)
-            net_usd = net_coins * 0.01
-            if "TON" in network:
-                net_ton = net_usd / ton_usd_rate
-                payout_str = f"≈ {net_ton:.4f} TON (${net_usd:.2f}, ком. 5%)"
-            else:
-                payout_str = f"${net_usd:.2f} USD (ком. 5%)"
-
-            player["balance"] = int(player.get("balance", 0)) - coins
-            req_id = "W" + secrets.token_hex(4).upper()
-            order = {
-                "reqId": req_id,
-                "type": "withdraw",
-                "playerId": pid,
-                "email": user_obj["email"] if user_obj else "",
-                "coins": coins,
-                "feeBsk": round(coins * WITHDRAW_FEE_RATE, 2),
-                "payoutStr": payout_str[:90],
-                "network": network[:50],
-                "address": address[:120],
-                "summary": f"{payout_str} → {address}"[:140],
-                "status": "pending",
-                "createdAt": int(_now()),
-            }
-            st.setdefault("orders", {})[req_id] = order
-            save_state(st)
-            send_admin_order_message(order)
-            self._send_json(200, {"ok": True, "reqId": req_id, "balance": player["balance"], "order": order})
-            return
-
-        if path == "/api/games/bj/deal":
-            stake = int(body.get("bet") or 0)
-            if stake <= 0 or stake > int(player.get("balance", 0)):
-                self._send_json(400, {"ok": False, "error": "Некорректная ставка или мало BSK"})
-                return
-            player["balance"] = int(player.get("balance", 0)) - stake
-            deck = _bj_deck()
-            p_hand = [deck.pop(), deck.pop()]
-            d_hand = [deck.pop(), deck.pop()]
-
-            game = {"deck": deck, "pHand": p_hand, "dHand": d_hand, "pot": stake, "doubled": False}
-            p_pts = _bj_score(p_hand)
-            d_pts = _bj_score(d_hand)
-
-            if p_pts == 21:
-                while _bj_score(d_hand) < 17 and deck:
-                    d_hand.append(deck.pop())
-                d_pts = _bj_score(d_hand)
-                player["rounds"] = int(player.get("rounds", 0)) + 1
-                if d_pts == 21:
-                    player["balance"] = min(MAX_BALANCE, int(player["balance"]) + stake)
-                    save_state(st)
-                    self._send_json(200, {"ok": True, "finished": True, "outcome": "push", "msg": "Ничья!", "delta": 0, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": d_pts, "balance": player["balance"]})
-                    return
-                payout = int(math.floor(stake * 2.5))
-                player["balance"] = min(MAX_BALANCE, int(player["balance"]) + payout)
-                player["wins"] = int(player.get("wins", 0)) + 1
-                save_state(st)
-                self._send_json(200, {"ok": True, "finished": True, "outcome": "win", "msg": f"Blackjack! +{payout} BSK", "delta": payout - stake, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": d_pts, "balance": player["balance"]})
-                return
-
-            _active_bj[pid] = game
-            save_state(st)
-            self._send_json(200, {"ok": True, "finished": False, "pHand": p_hand, "dHand": [d_hand[0], {"rank": "?", "suit": "?"}], "pPts": p_pts, "dPts": _bj_score([d_hand[0]]), "canDouble": int(player["balance"]) >= stake, "balance": player["balance"]})
-            return
-
-        if path == "/api/games/bj/action":
-            act = str(body.get("action") or "")
-            game = _active_bj.get(pid)
-            if not game:
-                self._send_json(400, {"ok": False, "error": "Нет активной раздачи"})
-                return
-
-            deck = game["deck"]
-            p_hand = game["pHand"]
-            d_hand = game["dHand"]
-            pot = game["pot"]
-
-            if act == "double":
-                if game["doubled"] or int(player.get("balance", 0)) < pot:
-                    self._send_json(400, {"ok": False, "error": "Удвоение недоступно"})
-                    return
-                player["balance"] = int(player.get("balance", 0)) - pot
-                pot *= 2
-                game["pot"] = pot
-                game["doubled"] = True
-                if deck:
-                    p_hand.append(deck.pop())
-                p_pts = _bj_score(p_hand)
-                if p_pts > 21:
-                    _active_bj.pop(pid, None)
-                    player["rounds"] = int(player.get("rounds", 0)) + 1
-                    save_state(st)
-                    self._send_json(200, {"ok": True, "finished": True, "outcome": "lose", "msg": "Перебор при x2!", "delta": -pot, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": _bj_score(d_hand), "balance": player["balance"]})
-                    return
-                act = "stand"
-
-            if act == "hit":
-                if deck:
-                    p_hand.append(deck.pop())
-                p_pts = _bj_score(p_hand)
-                if p_pts > 21:
-                    _active_bj.pop(pid, None)
-                    player["rounds"] = int(player.get("rounds", 0)) + 1
-                    save_state(st)
-                    self._send_json(200, {"ok": True, "finished": True, "outcome": "lose", "msg": "Перебор!", "delta": -pot, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": _bj_score(d_hand), "balance": player["balance"]})
-                    return
-                if p_pts == 21:
-                    act = "stand"
-                else:
-                    save_state(st)
-                    self._send_json(200, {"ok": True, "finished": False, "pHand": p_hand, "dHand": [d_hand[0], {"rank": "?", "suit": "?"}], "pPts": p_pts, "dPts": _bj_score([d_hand[0]]), "canDouble": False, "balance": player["balance"]})
-                    return
-
-            if act == "stand":
-                _active_bj.pop(pid, None)
-                while _bj_score(d_hand) < 17 and deck:
-                    d_hand.append(deck.pop())
-                p_pts = _bj_score(p_hand)
-                d_pts = _bj_score(d_hand)
-                player["rounds"] = int(player.get("rounds", 0)) + 1
-                if d_pts > 21 or p_pts > d_pts:
-                    win_amt = pot * 2
-                    player["balance"] = min(MAX_BALANCE, int(player["balance"]) + win_amt)
-                    player["wins"] = int(player.get("wins", 0)) + 1
-                    save_state(st)
-                    self._send_json(200, {"ok": True, "finished": True, "outcome": "win", "msg": f"Победа +{win_amt} BSK!", "delta": win_amt - pot, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": d_pts, "balance": player["balance"]})
-                    return
-                if p_pts < d_pts:
-                    save_state(st)
-                    self._send_json(200, {"ok": True, "finished": True, "outcome": "lose", "msg": "Дилер победил", "delta": -pot, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": d_pts, "balance": player["balance"]})
-                    return
-                player["balance"] = min(MAX_BALANCE, int(player["balance"]) + pot)
-                save_state(st)
-                self._send_json(200, {"ok": True, "finished": True, "outcome": "push", "msg": "Ничья!", "delta": 0, "pHand": p_hand, "dHand": d_hand, "pPts": p_pts, "dPts": d_pts, "balance": player["balance"]})
-                return
-
-            self._send_json(400, {"ok": False, "error": "Неизвестное действие"})
-            return
-
-        if path == "/api/games/roulette":
-            stake = int(body.get("bet") or 0)
-            pick = str(body.get("pick") or "red")
-            if stake <= 0 or stake > int(player.get("balance", 0)):
-                self._send_json(400, {"ok": False, "error": "Некорректная ставка или мало BSK"})
-                return
-            if pick not in ("red", "black", "even", "zero"):
-                self._send_json(400, {"ok": False, "error": "Некорректный выбор"})
-                return
-
-            player["balance"] = int(player.get("balance", 0)) - stake
-            num = random.randint(0, 36)
-            is_zero = num == 0
-            is_red = (not is_zero) and (num in RED_NUMBERS)
-            is_even = (not is_zero) and (num % 2 == 0)
-
-            won = False
-            mult = 0
-            if pick == "zero" and is_zero:
-                won, mult = True, 14
-            elif pick == "red" and is_red:
-                won, mult = True, 2
-            elif pick == "black" and (not is_zero) and (not is_red):
-                won, mult = True, 2
-            elif pick == "even" and is_even:
-                won, mult = True, 2
-
-            player["rounds"] = int(player.get("rounds", 0)) + 1
-            payout = 0
-            if won:
-                payout = stake * mult
-                player["balance"] = min(MAX_BALANCE, int(player["balance"]) + payout)
-                player["wins"] = int(player.get("wins", 0)) + 1
-
-            save_state(st)
-            color_ru = "Зеленый" if is_zero else ("Красный" if is_red else "Черный")
-            self._send_json(200, {"ok": True, "num": num, "won": won, "payout": payout, "delta": payout - stake if won else -stake, "colorRu": color_ru, "balance": player["balance"]})
-            return
-
-        if path == "/api/games/mines/start":
-            stake = int(body.get("bet") or 0)
-            m_count = int(body.get("minesCount") or 5)
-            if stake <= 0 or stake > int(player.get("balance", 0)):
-                self._send_json(400, {"ok": False, "error": "Некорректная ставка или мало BSK"})
-                return
-            if m_count not in (3, 5, 8, 10):
-                m_count = 5
-
-            player["balance"] = int(player.get("balance", 0)) - stake
-            mines = set(random.sample(range(25), m_count))
-            _active_mines[pid] = {"bet": stake, "minesCount": m_count, "mines": mines, "opened": [], "mult": 1.0}
-            save_state(st)
-            self._send_json(200, {"ok": True, "mult": 1.0, "balance": player["balance"]})
-            return
-
-        if path == "/api/games/mines/open":
-            game = _active_mines.get(pid)
-            if not game:
-                self._send_json(400, {"ok": False, "error": "Нет активной игры Mines"})
-                return
-            opened = game["opened"]
-            avail = [i for i in range(25) if i not in opened]
-            if not avail:
-                self._send_json(400, {"ok": False, "error": "Нет свободных клеток"})
-                return
-
-            raw_idx = body.get("index")
-            if raw_idx is None:
-                idx = random.choice(avail)
-            else:
-                idx = int(raw_idx)
-                if idx < 0 or idx >= 25 or idx in opened:
-                    self._send_json(400, {"ok": False, "error": "Некорректная клетка"})
-                    return
-
-            mines = game["mines"]
-            if idx in mines:
-                _active_mines.pop(pid, None)
-                player["rounds"] = int(player.get("rounds", 0)) + 1
-                save_state(st)
-                self._send_json(200, {"ok": True, "boom": True, "index": idx, "mines": sorted(mines), "balance": player["balance"]})
-                return
-
-            opened.append(idx)
-            rem_tiles = 25 - (len(opened) - 1)
-            rem_safe = max(1, rem_tiles - len(mines))
-            step_factor = (rem_tiles / rem_safe) * 0.96
-            game["mult"] = round(max(1.05, game["mult"] * step_factor), 2)
-            est = int(math.floor(game["bet"] * game["mult"]))
-            save_state(st)
-            self._send_json(200, {"ok": True, "boom": False, "index": idx, "mult": game["mult"], "est": est, "balance": player["balance"]})
-            return
-
-        if path == "/api/games/mines/cashout":
-            game = _active_mines.pop(pid, None)
-            if not game or not game["opened"]:
-                self._send_json(400, {"ok": False, "error": "Нечего забирать"})
-                return
-            payout = int(math.floor(game["bet"] * game["mult"]))
-            player["balance"] = min(MAX_BALANCE, int(player["balance"]) + payout)
-            player["rounds"] = int(player.get("rounds", 0)) + 1
-            player["wins"] = int(player.get("wins", 0)) + 1
-            save_state(st)
-            self._send_json(200, {"ok": True, "payout": payout, "delta": payout - game["bet"], "balance": player["balance"]})
-            return
-
-        if path == "/api/games/crash/launch":
-            stake = int(body.get("bet") or 0)
-            auto_raw = body.get("autoMult")
-            try:
-                auto_mult = float(auto_raw) if auto_raw is not None else 0.0
-            except (TypeError, ValueError):
-                auto_mult = 0.0
-            if stake <= 0 or stake > int(player.get("balance", 0)):
-                self._send_json(400, {"ok": False, "error": "Некорректная ставка или мало BSK"})
-                return
-
-            player["balance"] = int(player.get("balance", 0)) - stake
-            target_crash = _generate_crash_point()
-            _active_crash[pid] = {"bet": stake, "targetCrash": target_crash, "autoMult": auto_mult, "startedAt": _now(), "cashed": False}
-            save_state(st)
-            self._send_json(200, {"ok": True, "plannedMax": target_crash, "balance": player["balance"]})
-            return
-
-        if path == "/api/games/crash/finish":
-            c_game = _active_crash.pop(pid, None)
-            if not c_game:
-                self._send_json(400, {"ok": False, "error": "Нет активного полёта"})
-                return
-            won = bool(body.get("won"))
-            claimed_mult = float(body.get("mult") or 1.0)
-            target_crash = float(c_game["targetCrash"])
-            stake = int(c_game["bet"])
-
-            player["rounds"] = int(player.get("rounds", 0)) + 1
-            if won:
-                safe_mult = round(min(max(1.0, claimed_mult), target_crash), 2)
-                payout = int(math.floor(stake * safe_mult))
-                player["balance"] = min(MAX_BALANCE, int(player["balance"]) + payout)
-                player["wins"] = int(player.get("wins", 0)) + 1
-                save_state(st)
-                self._send_json(200, {"ok": True, "won": True, "mult": safe_mult, "payout": payout, "delta": payout - stake, "balance": player["balance"]})
-                return
-
-            save_state(st)
-            self._send_json(200, {"ok": True, "won": False, "mult": target_crash, "payout": 0, "delta": -stake, "balance": player["balance"]})
-            return
-
-        self._send_json(404, {"ok": False, "error": "Unknown endpoint"})
-
-
-def _telegram_poll_loop() -> None:
-    while True:
         try:
-            with _state_lock:
-                st = load_state()
-                if process_telegram_updates(st):
-                    save_state(st)
+            raw = self.rfile.read(length)
+            body = json.loads(raw.decode("utf-8"))
+            if not isinstance(body, dict):
+                body = {}
         except Exception:
-            pass
-        time.sleep(1.5)
+            self._send_json(400, {"ok": False, "error": "Невалидный JSON."})
+            return
+
+        code, data = handle_api_post(parsed.path, body, dict(self.headers))
+        self._send_json(code, data)
+
+    def log_message(self, fmt: str, *args) -> None:
+        return
 
 
 def main() -> None:
-    st = load_state()
-    save_state(st)
-    tg_thread = threading.Thread(target=_telegram_poll_loop, daemon=True)
-    tg_thread.start()
+    with _state_lock:
+        st = _load_state_unlocked()
+        save_state(st)
+
+    poller = threading.Thread(target=_tg_polling_loop, daemon=True)
+    poller.start()
+
     server = ThreadingHTTPServer((HOST, PORT), BossRoyalHandler)
-    print(f"======== BOSS ROYAL Running on http://{HOST}:{PORT} ========")
-    print("(Press CTRL+C to quit)")
+    print(f"BOSS ROYAL server running on http://{HOST}:{PORT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
