@@ -22,6 +22,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
 LEGACY_STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
 HTML_CANDIDATES = [
+    BASE_DIR / "BossRoyal-v8_9_4_2.html",
     BASE_DIR / "BossRoyal-v8_9_4.html",
     BASE_DIR / "BossRoyal-v8_9_3_2.html",
     BASE_DIR / "BossRoyal-v8_4_3_4_2_2.html",
@@ -813,6 +814,7 @@ def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
     if "@" in txt:
         txt = txt.split("@", 1)[0].strip()
+    txt = re.sub(r"[<>]", "", txt).strip()
     return (txt[:24] or "Player")
 
 
@@ -1024,7 +1026,7 @@ def _mines_next_mult(mines_count: int, safe_opened: int) -> float:
     return round(mult, 2)
 
 
-def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
+def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
     headers = headers or {}
     req_token = str(body.get("token") or headers.get("X-Session-Token") or headers.get("x-session-token") or "").strip()
     with _state_lock:
@@ -1830,6 +1832,15 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
         return 404, {"ok": False, "error": "Маршрут не найден."}
 
 
+
+def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
+    try:
+        if not isinstance(body, dict):
+            body = {}
+        return _handle_api_post_inner(path, body, headers)
+    except Exception as exc:
+        return 500, {"ok": False, "error": f"Внутренняя ошибка сервера: {exc}"}
+
 def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -> tuple[int, dict]:
     headers = headers or {}
     req_token = str((query_params.get("token") or [None])[0] or headers.get("X-Session-Token") or headers.get("x-session-token") or "").strip()
@@ -1935,6 +1946,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             "/BossRoyal-v8_4.html",
             "/BossRoyal-v8_9_2.html",
             "/BossRoyal-v8_9_3.html",
+            "/BossRoyal-v8_9_4_2.html",
             "/BossRoyal-v8_4_3_4_2_2.html",
         ):
             if not HTML_FILE.exists():
