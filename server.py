@@ -1,10 +1,10 @@
 import hashlib
 import hmac
 import json
-import re
 import math
 import os
 import random
+import re
 import secrets
 import threading
 import time
@@ -21,6 +21,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
 LEGACY_STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
 HTML_CANDIDATES = [
+    BASE_DIR / "BossRoyal-v8_4_3_4_2_2.html",
     BASE_DIR / "BossRoyal-v8_9_3.html",
     BASE_DIR / "BossRoyal-v8_9_2.html",
     BASE_DIR / "BossRoyal-v8_4_3_4_2.html",
@@ -696,7 +697,6 @@ def _resolve_session_user(st: dict, token: str | None) -> dict | None:
     u = st.get("users", {}).get(email)
     if u:
         return u
-    # If user record was reset or missing in st["users"], recreate minimal linked account from player profile if present
     for pl in st.get("players", {}).values():
         if isinstance(pl, dict) and str(pl.get("email") or "").strip().lower() == email:
             nick = str(pl.get("nick") or email.split("@")[0]).strip()[:24] or email.split("@")[0]
@@ -705,7 +705,7 @@ def _resolve_session_user(st: dict, token: str | None) -> dict | None:
                 "email": email,
                 "nick": nick,
                 "salt": salt,
-                "pwHash": _hash_password(secrets.token_urlsafe(16), salt),
+                "passwordHash": _hash_password(secrets.token_urlsafe(16), salt),
                 "balance": min(MAX_BALANCE, max(0, int(pl.get("balance", 0)))),
                 "welcomeClaimed": bool(pl.get("welcomeClaimed", False)),
                 "totalDepositedBsk": max(0, int(pl.get("totalDepositedBsk", 0))),
@@ -777,7 +777,6 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
 
 def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = str(raw_nick or "Player").strip()
-    # Strip any parenthetical suffix such as " (user@mail.com)" or " (12345)"
     txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
     if "@" in txt:
         txt = txt.split("@", 1)[0].strip()
@@ -786,15 +785,12 @@ def _sanitize_public_nick(raw_nick: str | None) -> str:
 
 def _calc_account_level(total_deposited_bsk: int) -> int:
     dep = max(0, int(total_deposited_bsk))
-    # 1..100: 500 BSK per level (99 steps = 49,500 BSK)
     if dep < 49_500:
         return (dep // 500) + 1
     rem = dep - 49_500
-    # 100..1000: 1,000 BSK per level (900 steps = 900,000 BSK)
     if rem < 900_000:
         return 100 + (rem // 1000)
     rem2 = rem - 900_000
-    # 1000+: 5,000 BSK per level
     return 1000 + (rem2 // 5000)
 
 
@@ -823,11 +819,9 @@ def _ban_entity(st: dict, player_id: str, user_obj: dict | None, pl: dict | None
 
 
 def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl: dict | None, path: str, body: dict) -> str | None:
-    # Already banned?
     if (pl and pl.get("banned")) or (user_obj and user_obj.get("banned")):
         return (user_obj or pl or {}).get("banReason") or "Аккаунт заблокирован навсегда за нарушение правил."
 
-    # 1. Check suspicious client balance tampering
     if "clientBalance" in body and body.get("clientBalance") is not None:
         try:
             cb = int(body.get("clientBalance"))
@@ -838,7 +832,6 @@ def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl
             _ban_entity(st, player_id, user_obj, pl, "Навсегда: некорректные данные баланса.")
             return "Аккаунт заблокирован навсегда: нарушение безопасности."
 
-    # 2. Check negative / absurd bet values on game endpoints
     if path.startswith("/api/games/") and "bet" in body:
         try:
             b_val = int(body.get("bet"))
@@ -849,7 +842,6 @@ def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl
             _ban_entity(st, player_id, user_obj, pl, "Навсегда: подделка параметров ставки.")
             return "Аккаунт заблокирован навсегда: нарушение безопасности."
 
-    # 3. Check burst automation (>30 game/order requests in 5 seconds)
     if path.startswith("/api/games/") or path.startswith("/api/orders/"):
         t = _now()
         key = (user_obj.get("email") if user_obj else player_id) or "anon"
@@ -922,7 +914,7 @@ def _new_deck() -> list[dict]:
     return deck
 
 
-def _settle_bj_stand(pl: dict, game: dict) -> dict:
+def _settle_bj_stand(st: dict, pl: dict, game: dict) -> dict:
     deck = game["deck"]
     p_hand = game["pHand"]
     d_hand = game["dHand"]
@@ -955,12 +947,11 @@ def _settle_bj_stand(pl: dict, game: dict) -> dict:
         delta = -bet
         msg = f"Дилер выиграл ({d_pts} против {p_pts})"
 
-    if pl.get("email"):
-        u = load_state_user_ref(pl["email"])
-        if u:
-            u["balance"] = pl["balance"]
-            u["rounds"] = pl["rounds"]
-            u["wins"] = pl["wins"]
+    if pl.get("email") and pl["email"] in st.get("users", {}):
+        u = st["users"][pl["email"]]
+        u["balance"] = pl["balance"]
+        u["rounds"] = pl["rounds"]
+        u["wins"] = pl["wins"]
 
     return {
         "finished": True,
@@ -973,10 +964,6 @@ def _settle_bj_stand(pl: dict, game: dict) -> dict:
         "dPts": d_pts,
         "balance": pl["balance"],
     }
-
-
-def load_state_user_ref(email: str) -> dict | None:
-    return None
 
 
 def _mines_next_mult(mines_count: int, safe_opened: int) -> float:
@@ -1136,7 +1123,15 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
         if session_user:
             pl = _sync_player_with_user(st, player_id, session_user)
 
-        ban_err = _check_anticheat_and_ban(st, player_id, session_user, pl, path, body)
+        user_obj = session_user
+        if not user_obj and pl.get("email") and pl["email"] in st.get("users", {}):
+            user_obj = st["users"][pl["email"]]
+        if not user_obj and "(" in player_id and player_id.endswith(")"):
+            maybe_email = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
+            if maybe_email in st.get("users", {}):
+                user_obj = st["users"][maybe_email]
+
+        ban_err = _check_anticheat_and_ban(st, player_id, user_obj, pl, path, body)
         if ban_err:
             save_state(st)
             return 403, {
@@ -1147,14 +1142,6 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             }
 
         if path == "/api/bonus/welcome":
-            user_obj = session_user
-            if not user_obj and pl.get("email") and pl["email"] in st.get("users", {}):
-                user_obj = st["users"][pl["email"]]
-            if not user_obj and "(" in player_id and player_id.endswith(")"):
-                maybe_email = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
-                if maybe_email in st.get("users", {}):
-                    user_obj = st["users"][maybe_email]
-
             already = bool(pl.get("welcomeClaimed")) or bool(user_obj and user_obj.get("welcomeClaimed"))
             if already:
                 pl["welcomeClaimed"] = True
@@ -1290,6 +1277,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                     payout = int(math.floor(bet * 2.5))
                     pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                     pl["wins"] = int(pl.get("wins", 0)) + 1
+                    _push_live_event(st, pl.get("nick"), "Blackjack", f"выбил BLACKJACK +{payout} BSK в Блэкджек VIP", payout)
                     outcome, delta, msg = "win", payout - bet, f"BLACKJACK 3:2! +{payout} BSK"
                 elif d_pts == 21 and p_pts != 21:
                     outcome, delta, msg = "lose", -bet, "Блэкджек у дилера"
@@ -1375,7 +1363,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                         "dPts": _hand_total(game["dHand"]),
                         "balance": pl["balance"],
                     }
-                res_obj = _settle_bj_stand(pl, game)
+                res_obj = _settle_bj_stand(st, pl, game)
                 _active_bj.pop(player_id, None)
                 save_state(st)
                 return 200, {"ok": True, **res_obj}
@@ -1404,7 +1392,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                         "balance": pl["balance"],
                     }
                 if p_pts == 21:
-                    res_obj = _settle_bj_stand(pl, game)
+                    res_obj = _settle_bj_stand(st, pl, game)
                     _active_bj.pop(player_id, None)
                     save_state(st)
                     return 200, {"ok": True, **res_obj}
@@ -1421,7 +1409,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 }
 
             if action == "stand":
-                res_obj = _settle_bj_stand(pl, game)
+                res_obj = _settle_bj_stand(st, pl, game)
                 _active_bj.pop(player_id, None)
                 save_state(st)
                 return 200, {"ok": True, **res_obj}
@@ -1474,7 +1462,6 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 won = _match_one(picks[0])
                 mult = 14 if (won and picks[0] == "zero") else (2 if won else 0)
             else:
-                # Combined 2-condition bet (e.g. red + even): both must hit -> 4x payout
                 won = all(_match_one(p) for p in picks)
                 mult = 4 if won else 0
 
@@ -1703,7 +1690,6 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 "balance": pl["balance"],
             }
 
-
         if path == "/api/games/cases/open":
             case_id = str(body.get("caseId") or "").strip().lower()
             case_defs = {
@@ -1749,7 +1735,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 return 400, {"ok": False, "error": "Неизвестный кейс."}
 
             price = int(cfg["price"])
-            if pl["balance"] < price:
+            if int(pl.get("balance", 0)) < price:
                 return 400, {"ok": False, "error": f"Недостаточно BSK для открытия кейса ({price} BSK)."}
 
             total_w = sum(it["weight"] for it in cfg["items"])
@@ -1764,11 +1750,11 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
 
             won_item = cfg["items"][won_idx]
             payout = int(won_item["bsk"])
-            pl["balance"] = max(0, min(MAX_BALANCE, pl["balance"] - price + payout))
+            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) - price + payout))
             pl["rounds"] = int(pl.get("rounds") or 0) + 1
             if payout >= price:
                 pl["wins"] = int(pl.get("wins") or 0) + 1
-            pl["lastSeen"] = _now()
+            pl["lastActive"] = int(_now())
             if user_obj is not None:
                 user_obj["balance"] = pl["balance"]
                 user_obj["rounds"] = pl["rounds"]
@@ -1898,7 +1884,14 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             self._send_json(code, data)
             return
 
-        if path in ("/", "/index.html", "/BossRoyal-v8_4.html", "/BossRoyal-v8_9_2.html", "/BossRoyal-v8_9_3.html"):
+        if path in (
+            "/",
+            "/index.html",
+            "/BossRoyal-v8_4.html",
+            "/BossRoyal-v8_9_2.html",
+            "/BossRoyal-v8_9_3.html",
+            "/BossRoyal-v8_4_3_4_2_2.html",
+        ):
             if not HTML_FILE.exists():
                 self.send_error(404, "BossRoyal-v8_4.html not found")
                 return
