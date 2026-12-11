@@ -819,8 +819,32 @@
         .roul-pick.r-red { background: linear-gradient(135deg, #ef4444, #b91c1c); }
         .roul-pick.r-black { background: linear-gradient(135deg, #3f3f46, #18181b); }
         .roul-pick.r-even { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .roul-pick.r-odd { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
         .roul-pick.r-green { background: linear-gradient(135deg, #10b981, #047857); }
         .roul-pick.active { border-color: #fde047; transform: translateY(-2px); box-shadow: 0 6px 18px rgba(250,204,21,0.35); }
+        .roul-combo-badge {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent);
+            background: rgba(245, 185, 66, 0.12);
+            border: 1px solid rgba(245, 185, 66, 0.3);
+            padding: 5px 12px;
+            border-radius: 999px;
+        }
+        .m-nav-btn svg {
+            width: 20px;
+            height: 20px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: transform 0.2s ease, filter 0.2s ease;
+        }
+        .m-nav-btn.active svg {
+            transform: translateY(-2px);
+            filter: drop-shadow(0 0 6px rgba(245, 185, 66, 0.65));
+        }
 
         /* MINES */
         .mines-layout {
@@ -866,6 +890,11 @@
             background: radial-gradient(circle, rgba(239, 68, 68, 0.4), rgba(127, 29, 29, 0.6));
             border-color: var(--danger);
             box-shadow: 0 0 18px rgba(239, 68, 68, 0.4);
+        }
+        .mine-tile.mine-reveal {
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.22), rgba(120, 53, 15, 0.35));
+            border-color: rgba(245, 158, 11, 0.55);
+            opacity: 0.85;
         }
 
         .mines-side {
@@ -1765,6 +1794,7 @@
                     <button class="btn btn-green" style="padding: 7px 11px;" onclick="openModal('deposit-modal')" data-i18n="btn_deposit">Пополнить</button>
                     <button class="btn btn-gold" style="padding: 7px 11px;" onclick="openModal('withdraw-modal')" data-i18n="btn_withdraw">Вывод</button>
                 </div>
+                <button class="btn btn-dark" onclick="openModal('playlist-modal')" title="Плейлист и музыка">🎵</button>
                 <button class="btn btn-dark" onclick="openModal('auth-modal')" title="Аккаунт">👤</button>
                 <button class="btn btn-dark" onclick="openModal('settings-modal')" title="Настройки">⚙️</button>
             </div>
@@ -1777,7 +1807,7 @@
                         <div class="hero-tag">★ VIP КЛУБ BOSS ROYAL • 1$ = 100 BSK</div>
                         <h1 data-i18n="hero_title">Добро пожаловать в BOSS ROYAL</h1>
                         <p>
-                            <span data-i18n="hero_desc">Играйте в авторские игры, повышайте уровень аккаунта каждые 500 BSK пополнений и выводите выигрыши в любое время.</span>
+                            <span data-i18n="hero_desc">Играйте в авторские игры, повышайте уровень аккаунта (до 100 LVL каждые 500 BSK, 100–1000 LVL каждые 1000 BSK, далее 5000 BSK) и выводите выигрыши в любое время.</span>
                         </p>
                         <div class="hero-actions">
                             <button class="btn btn-gold" id="claim-welcome-hero" onclick="claimFirstWelcomeBonus()"><span data-i18n="hero_bonus">🎁 Забрать приветственный бонус 50 BSK</span></button>
@@ -2039,11 +2069,13 @@
                         <div class="roul-last-strip" id="roul-last-strip"></div>
                         <div class="table-message" id="roul-status">Выберите исход и нажмите «Крутить»</div>
 
+                        <div class="roul-combo-badge" id="roul-combo-info">Выбрано: Красное • Коэффициент: x2</div>
                         <div class="roul-bets">
-                            <button type="button" class="roul-pick r-red active" id="rp-red" onclick="selectRoulPick('red')">🔴 Красное (x2)</button>
-                            <button type="button" class="roul-pick r-black" id="rp-black" onclick="selectRoulPick('black')">⚫ Черное (x2)</button>
-                            <button type="button" class="roul-pick r-even" id="rp-even" onclick="selectRoulPick('even')">⚖️ Четное (x2)</button>
-                            <button type="button" class="roul-pick r-green" id="rp-zero" onclick="selectRoulPick('zero')">🟢 Zero 0 (x14)</button>
+                            <button type="button" class="roul-pick r-red active" id="rp-red" onclick="toggleRoulPick('red')">🔴 Красное (x2)</button>
+                            <button type="button" class="roul-pick r-black" id="rp-black" onclick="toggleRoulPick('black')">⚫ Черное (x2)</button>
+                            <button type="button" class="roul-pick r-even" id="rp-even" onclick="toggleRoulPick('even')">⚖️ Четное (x2)</button>
+                            <button type="button" class="roul-pick r-odd" id="rp-odd" onclick="toggleRoulPick('odd')">🔢 Нечетное (x2)</button>
+                            <button type="button" class="roul-pick r-green" id="rp-zero" onclick="toggleRoulPick('zero')">🟢 Zero 0 (x14)</button>
                         </div>
                     </div>
 
@@ -2294,11 +2326,26 @@
     </div>
 
     <nav class="mobile-bottom-nav">
-        <button class="m-nav-btn active" id="mnav-lobby" onclick="switchView('lobby')"><span class="ico">🏠</span><span>Лобби</span></button>
-        <button class="m-nav-btn" id="mnav-cases" onclick="openCasesTab()"><span class="ico">🎁</span><span>Кейсы</span></button>
-        <button class="m-nav-btn" id="mnav-blackjack" onclick="switchView('blackjack')"><span class="ico">♠️</span><span>Игры</span></button>
-        <button class="m-nav-btn" onclick="openModal('stats-modal')"><span class="ico">🏆</span><span>Топ/LVL</span></button>
-        <button class="m-nav-btn" onclick="openModal('auth-modal')"><span class="ico">👤</span><span>Аккаунт</span></button>
+        <button class="m-nav-btn active" id="mnav-lobby" onclick="switchView('lobby')">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/></svg></span>
+            <span>Лобби</span>
+        </button>
+        <button class="m-nav-btn" id="mnav-cases" onclick="openCasesTab()">
+            <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 8 12 8s2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span>
+            <span>Кейсы</span>
+        </button>
+        <button class="m-nav-btn" id="mnav-blackjack" onclick="switchView('blackjack')">
+            <span class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg></span>
+            <span>Игры</span>
+        </button>
+        <button class="m-nav-btn" onclick="openModal('stats-modal')">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span>
+            <span>Топ</span>
+        </button>
+        <button class="m-nav-btn" onclick="openModal('auth-modal')">
+            <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.8 5-5.5 8-5.5s6.2 1.7 8 5.5"/></svg></span>
+            <span>Аккаунт</span>
+        </button>
     </nav>
 
     <div class="modal-backdrop" id="deposit-modal">
@@ -2501,6 +2548,23 @@
         </div>
     </div>
 
+    
+    <div class="modal-backdrop" id="ban-modal" style="z-index: 99999; background: rgba(5, 8, 15, 0.94);">
+        <div class="modal-box" style="border: 2px solid #ef4444; text-align: center; max-width: 440px;">
+            <div style="font-size: 3rem; margin-bottom: 8px;">⛔</div>
+            <h3 style="color: #ef4444; margin-bottom: 10px;">АККАУНТ ЗАБЛОКИРОВАН НАВСЕГДА</h3>
+            <p id="ban-reason-text" style="font-size: 0.88rem; color: var(--text-main); margin-bottom: 12px; line-height: 1.45;">
+                Обнаружена попытка накрутки баланса или нарушение правил платформы BOSS ROYAL.
+            </p>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 16px;">
+                Доступ к играм, пополнению и выводу средств навсегда закрыт. Если вы считаете, что произошла ошибка, напишите в поддержку:
+            </p>
+            <a href="https://t.me/BossRoyalSupport" target="_blank" rel="noopener" class="btn btn-gold" style="display:inline-flex;align-items:center;justify-content:center;width:100%;text-decoration:none;">
+                💬 Написать в поддержку
+            </a>
+        </div>
+    </div>
+
     <div class="modal-backdrop" id="settings-modal">
         <div class="modal-box">
             <div class="modal-top">
@@ -2529,13 +2593,25 @@
 
             <div class="setting-item" style="border-bottom: none;">
                 <span data-i18n="set_music">Музыка казино (Плейлист)</span>
-                <div style="display: flex; gap: 6px;">
-                    <button class="btn btn-dark" style="padding: 6px 10px;" onclick="prevCasinoTrack()" title="Предыдущий трек">⏮</button>
-                    <button class="btn btn-dark" id="music-btn" onclick="toggleMusic()">🎵 Вкл</button>
-                    <button class="btn btn-dark" style="padding: 6px 10px;" onclick="nextCasinoTrack()" title="Следующий трек">⏭</button>
+                <button class="btn btn-gold" style="padding: 6px 12px;" onclick="closeModal('settings-modal'); openModal('playlist-modal');">🎵 Открыть плейлист</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" id="playlist-modal">
+        <div class="modal-box">
+            <div class="modal-top">
+                <h3>🎵 Плейлист BOSS ROYAL</h3>
+                <button class="modal-close" onclick="closeModal('playlist-modal')">&times;</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                <span style="font-size:0.84rem;color:var(--text-muted);">Управление фоновой музыкой</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <button class="btn btn-dark" style="padding: 7px 10px;" onclick="prevCasinoTrack()" title="Предыдущий трек">⏮</button>
+                    <button class="btn btn-gold" id="music-btn" onclick="toggleMusic()">🎵 Вкл</button>
+                    <button class="btn btn-dark" style="padding: 7px 10px;" onclick="nextCasinoTrack()" title="Следующий трек">⏭</button>
                 </div>
             </div>
-
             <div class="music-playlist-box">
                 <div class="music-now-row">
                     <span style="color: var(--text-muted); font-weight: 700;">Сейчас:</span>
@@ -2547,7 +2623,7 @@
                     <span id="casino-music-vol-val">25%</span>
                 </div>
                 <div class="music-track-list" id="casino-track-list"></div>
-                <div id="casino-audio-status" style="font-size:0.68rem;color:var(--text-muted);"></div>
+                <div id="casino-audio-status" style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;"></div>
             </div>
         </div>
     </div>
@@ -2978,8 +3054,33 @@
         if (unlBanner) unlBanner.style.display = userObj ? 'none' : 'flex';
     }
 
+    function getLevelProgressInfo(totalDep) {
+        const dep = Math.max(0, Math.floor(Number(totalDep) || 0));
+        if (dep < 49500) {
+            return {
+                lvl: Math.floor(dep / 500) + 1,
+                progInLvl: dep % 500,
+                stepNeed: 500
+            };
+        }
+        const rem = dep - 49500;
+        if (rem < 900000) {
+            return {
+                lvl: 100 + Math.floor(rem / 1000),
+                progInLvl: rem % 1000,
+                stepNeed: 1000
+            };
+        }
+        const rem2 = rem - 900000;
+        return {
+            lvl: 1000 + Math.floor(rem2 / 5000),
+            progInLvl: rem2 % 5000,
+            stepNeed: 5000
+        };
+    }
+
     function getAccountLevel() {
-        return Math.floor(state.totalDepositedBsk / 500) + 1;
+        return getLevelProgressInfo(state.totalDepositedBsk).lvl;
     }
 
     function getWelcomeScopeKey() {
@@ -3067,13 +3168,38 @@
         }
     }
 
+    let _liveFeedItems = [];
+    let _liveFeedIndex = 0;
+
+    function renderLiveTickerItem() {
+        const el = document.getElementById('ticker-text');
+        if (!el) return;
+        if (!_liveFeedItems || _liveFeedItems.length === 0) {
+            el.textContent = 'Платформа BOSS ROYAL онлайн — честный RNG и быстрые выплаты.';
+            return;
+        }
+        const item = _liveFeedItems[_liveFeedIndex % _liveFeedItems.length];
+        _liveFeedIndex = (_liveFeedIndex + 1) % _liveFeedItems.length;
+        el.innerHTML = `<strong style="color:var(--accent);">${escapeHtml(item.nick)}</strong> ${escapeHtml(item.text)}`;
+    }
+
+    function enforceBanLock(reason) {
+        const modal = document.getElementById('ban-modal');
+        const txt = document.getElementById('ban-reason-text');
+        if (txt && reason) txt.textContent = reason;
+        if (modal && !modal.classList.contains('open')) {
+            modal.classList.add('open');
+        }
+    }
+
     function simulateLiveActivity() {
         if (typeof syncFromBackend === "function") {
             syncFromBackend();
         }
     }
 
-    setInterval(simulateLiveActivity, 15000);
+    setInterval(simulateLiveActivity, 5000);
+    setInterval(renderLiveTickerItem, 4000);
 
     const CASINO_TRACKS = [
         { title: "1. Фон Казино #1", candidates: ["casino_1.m4a"] },
@@ -3299,9 +3425,11 @@
 
     function syncUI() {
         saveUserState();
-        const lvl = getAccountLevel();
-        const progInLvl = state.totalDepositedBsk % 500;
-        const pct = Math.min(100, Math.round((progInLvl / 500) * 100));
+        const lvlInfo = getLevelProgressInfo(state.totalDepositedBsk);
+        const lvl = lvlInfo.lvl;
+        const progInLvl = lvlInfo.progInLvl;
+        const stepNeed = lvlInfo.stepNeed;
+        const pct = Math.min(100, Math.round((progInLvl / stepNeed) * 100));
 
         if (_prevRenderedBalance !== null && state.balance !== _prevRenderedBalance) {
             triggerBalanceFlash(state.balance - _prevRenderedBalance);
@@ -3317,7 +3445,7 @@
         document.getElementById('balance-val').textContent = state.balance;
         document.getElementById('hdr-level').textContent = lvl;
         document.getElementById('st-level').textContent = lvl;
-        document.getElementById('st-lvl-progress-text').textContent = `${progInLvl} / 500 BSK`;
+        document.getElementById('st-lvl-progress-text').textContent = `${progInLvl} / ${stepNeed} BSK`;
         document.getElementById('st-lvl-bar').style.width = pct + '%';
         document.getElementById('st-rounds').textContent = state.rounds;
         document.getElementById('st-wins').textContent = state.wins;
@@ -3472,6 +3600,10 @@
         if (data && data.siteMode && data.siteMode !== 'open') {
             applySiteMaintenanceState(data.siteMode, data.siteNotice);
         }
+        if (data && data.banned) {
+            enforceBanLock(data.banReason || data.error);
+            throw new Error(data.error || 'Аккаунт заблокирован навсегда');
+        }
         if (!res.ok || data.ok === false) {
             const msg = data.error || (res.status === 503 ? 'Сайт временно на тех. работах или обновлении' : `Ошибка запроса (${res.status})`);
             if (!msg.includes('Недостаточно BSK') && !msg.includes('Недостаточно средств')) {
@@ -3488,7 +3620,7 @@
 
     function sanitizePublicNick(rawNick) {
             let txt = String(rawNick || 'Player').trim();
-            txt = txt.replace(/\s*\([^)]*@[^)]*\)/g, '').trim();
+            txt = txt.replace(/\s*\([^)]*\)/g, '').trim();
             if (txt.includes('@')) txt = txt.split('@')[0].trim();
             return txt.slice(0, 24) || 'Player';
         }
@@ -3511,6 +3643,19 @@
             }
             const data = await res.json();
             if (!data || !data.ok) return;
+
+            if (data.banned) {
+                enforceBanLock(data.banReason);
+                return;
+            }
+            if (Array.isArray(data.liveFeed)) {
+                const prevFirst = _liveFeedItems[0]?.ts;
+                _liveFeedItems = data.liveFeed;
+                if (_liveFeedItems.length > 0 && _liveFeedItems[0]?.ts !== prevFirst) {
+                    _liveFeedIndex = 0;
+                    renderLiveTickerItem();
+                }
+            }
 
             if (data.authenticated && data.user && data.user.email) {
                 currentUserEmail = String(data.user.email).toLowerCase();
@@ -4271,10 +4416,50 @@
         strip.replaceChildren(frag);
     }
 
-    function selectRoulPick(p) {
-        roulPick = p;
+    let roulPicks = ['red'];
+
+    function updateRoulComboUI() {
+        const labels = {
+            red: 'Красное',
+            black: 'Черное',
+            even: 'Четное',
+            odd: 'Нечетное',
+            zero: 'Zero 0'
+        };
+        ['red', 'black', 'even', 'odd', 'zero'].forEach(k => {
+            const el = document.getElementById('rp-' + k);
+            if (el) el.classList.toggle('active', roulPicks.includes(k));
+        });
+        const mult = roulPicks.includes('zero') ? 14 : (roulPicks.length === 2 ? 4 : 2);
+        const info = document.getElementById('roul-combo-info');
+        if (info) {
+            info.textContent = `Выбрано: ${roulPicks.map(p => labels[p]).join(' + ')} • Коэффициент: x${mult}`;
+        }
+    }
+
+    function toggleRoulPick(p) {
         playTone(490, 0.03, 'sine', 0.05);
-        ['red', 'black', 'even', 'zero'].forEach(k => document.getElementById('rp-' + k).classList.toggle('active', k === p));
+        if (p === 'zero') {
+            roulPicks = ['zero'];
+            updateRoulComboUI();
+            return;
+        }
+        roulPicks = roulPicks.filter(x => x !== 'zero');
+        if (roulPicks.includes(p)) {
+            if (roulPicks.length > 1) {
+                roulPicks = roulPicks.filter(x => x !== p);
+            }
+        } else {
+            if (p === 'red' || p === 'black') {
+                roulPicks = roulPicks.filter(x => x !== 'red' && x !== 'black');
+            }
+            if (p === 'even' || p === 'odd') {
+                roulPicks = roulPicks.filter(x => x !== 'even' && x !== 'odd');
+            }
+            roulPicks.push(p);
+        }
+        if (roulPicks.length === 0) roulPicks = [p];
+        updateRoulComboUI();
     }
 
     async function spinRoulette() {
@@ -4298,7 +4483,7 @@
             const reqPromise = apiPost('/api/games/roulette', {
                 playerId: getCurrentPlayerIdentity(),
                 bet: stake,
-                pick: roulPick
+                picks: roulPicks
             });
 
             rememberLastBet('roul', stake);
@@ -4325,10 +4510,11 @@
             if (roulRecent.length > 10) roulRecent.pop();
             renderRoulStrip();
 
+            const winMult = Number(resp.mult) || (roulPicks.includes('zero') ? 14 : (roulPicks.length === 2 ? 4 : 2));
             if (resp.won) {
-                document.getElementById('roul-status').textContent = `Выпало ${num} (${resp.colorRu})! Выигрыш +${resp.payout} BSK`;
+                document.getElementById('roul-status').textContent = `Выпало ${num} (${resp.colorRu})! Выигрыш +${resp.payout} BSK (${winMult}x)`;
                 pushHist('roul-history', 'win', `+${resp.delta}`);
-                recordBetHistory('Рулетка', stake, roulPick === 'zero' ? '14.00x' : '2.00x', resp.delta);
+                recordBetHistory('Рулетка', stake, `${winMult}.00x`, resp.delta);
                 playWinSound();
             } else {
                 document.getElementById('roul-status').textContent = `Выпало ${num} (${resp.colorRu}). Проигрыш ${resp.delta} BSK`;
@@ -4492,8 +4678,15 @@
             document.getElementById('mines-start-btn').disabled = false;
             document.getElementById('mines-count').disabled = false;
             document.querySelectorAll('.mine-q-btn').forEach(b => { b.disabled = false; });
-            document.querySelectorAll('#mines-grid .mine-tile').forEach(t => { t.disabled = true; });
-            document.getElementById('mines-status').textContent = `Забрано +${resp.payout} BSK (${minesMult.toFixed(2)}x)!`;
+            const mineSet = new Set(resp.mines || []);
+            document.querySelectorAll('#mines-grid .mine-tile').forEach((t, i) => {
+                t.disabled = true;
+                if (mineSet.has(i)) {
+                    t.classList.add('mine-reveal');
+                    t.textContent = '💣';
+                }
+            });
+            document.getElementById('mines-status').textContent = `Забрано +${resp.payout} BSK (${minesMult.toFixed(2)}x)! Бомбы показаны — можно играть заново.`;
             recordBetHistory('Boss Mines', bets.mines, `${minesMult.toFixed(2)}x`, resp.payout - bets.mines);
             playWinSound();
         } catch (err) {
@@ -4800,7 +4993,7 @@
         const sideHtml = lastLeaderboardCache.slice(0, 5).map((p, idx) => `
             <div class="top-row">
                 <div>
-                    <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(p.nick)}</span>
+                    <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(sanitizePublicNick(p.nick))}</span>
                     <span class="top-row-sub">LVL ${Number(p.level) || 1}</span>
                 </div>
                 <span class="top-row-val">${Number(p.balance) || 0} BSK</span>
@@ -4810,7 +5003,7 @@
         const modHtml = lastLeaderboardCache.map((p, idx) => `
             <div class="top-row">
                 <div>
-                    <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(p.nick)}</span>
+                    <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(sanitizePublicNick(p.nick))}</span>
                     <span class="top-row-sub">Уровень ${Number(p.level) || 1}</span>
                 </div>
                 <span class="top-row-val">${Number(p.balance) || 0} BSK</span>
@@ -4925,7 +5118,7 @@
             nav_rules: 'Правила', nav_profile: 'Профиль', nav_auth: 'Войти / Регистрация',
             nav_stats: 'Статистика и Уровень', nav_orders: 'Мои заявки', top_title: '🏆 Топ игроков',
             btn_deposit: 'Пополнить', btn_withdraw: 'Вывод', hero_title: 'Добро пожаловать в BOSS ROYAL',
-            hero_desc: 'Играйте в авторские игры, повышайте уровень аккаунта каждые 500 BSK пополнений и выводите выигрыши в любое время.',
+            hero_desc: 'Играйте в авторские игры, повышайте уровень аккаунта (до 100 LVL каждые 500 BSK, 100–1000 LVL каждые 1000 BSK, далее 5000 BSK) и выводите выигрыши в любое время.',
             hero_bonus: '🎁 Забрать приветственный бонус 50 BSK', cat_games: '🎮 Игры (5)', cat_cases: '🎁 Кейсы',
             set_title: 'Настройки', set_lang: 'Язык сайта', set_theme: 'Тема оформления',
             set_sfx: 'Звуковые эффекты', set_music: 'Музыка казино (Плейлист)', rules_title: 'Правила платформы BOSS ROYAL'

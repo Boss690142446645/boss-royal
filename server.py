@@ -15,10 +15,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.environ.get("BR_DATA_DIR") or BASE_DIR)
+DEFAULT_PERSIST_DIR = BASE_DIR.parent / "bossroyal_persistent_data"
+DATA_DIR = Path(os.environ.get("BR_DATA_DIR") or DEFAULT_PERSIST_DIR)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
+LEGACY_STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
 HTML_CANDIDATES = [
+    BASE_DIR / "BossRoyal-v8_9_3.html",
+    BASE_DIR / "BossRoyal-v8_9_2.html",
     BASE_DIR / "BossRoyal-v8_4_3_4_2.html",
     BASE_DIR / "BossRoyal-v8_4_3_4.html",
     BASE_DIR / "BossRoyal-v8_4_3.html",
@@ -137,6 +141,11 @@ def load_state() -> dict:
 
 
 def _load_state_unlocked() -> dict:
+    if not STATE_FILE.exists() and LEGACY_STATE_FILE.exists():
+        try:
+            STATE_FILE.write_text(LEGACY_STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+        except Exception:
+            pass
     if not STATE_FILE.exists():
         st = _default_state()
         save_state(st)
@@ -243,7 +252,7 @@ def _format_control_panel(st: dict) -> tuple[str, dict]:
     now_ts = int(_now())
     online_cnt = sum(
         1 for p in st.get("players", {}).values()
-        if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 180
+        if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 25
     )
 
     text = (
@@ -768,10 +777,103 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
 
 def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = str(raw_nick or "Player").strip()
-    txt = re.sub(r"\s*\([^)]*@[^)]*\)", "", txt).strip()
+    # Strip any parenthetical suffix such as " (user@mail.com)" or " (12345)"
+    txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
     if "@" in txt:
         txt = txt.split("@", 1)[0].strip()
     return (txt[:24] or "Player")
+
+
+def _calc_account_level(total_deposited_bsk: int) -> int:
+    dep = max(0, int(total_deposited_bsk))
+    # 1..100: 500 BSK per level (99 steps = 49,500 BSK)
+    if dep < 49_500:
+        return (dep // 500) + 1
+    rem = dep - 49_500
+    # 100..1000: 1,000 BSK per level (900 steps = 900,000 BSK)
+    if rem < 900_000:
+        return 100 + (rem // 1000)
+    rem2 = rem - 900_000
+    # 1000+: 5,000 BSK per level
+    return 1000 + (rem2 // 5000)
+
+
+_ACTION_TIMESTAMPS: dict[str, list[float]] = {}
+
+
+def _ban_entity(st: dict, player_id: str, user_obj: dict | None, pl: dict | None, reason: str) -> None:
+    now_i = int(_now())
+    if pl is not None:
+        pl["banned"] = True
+        pl["banReason"] = reason
+        pl["bannedAt"] = now_i
+    if user_obj is not None:
+        user_obj["banned"] = True
+        user_obj["banReason"] = reason
+        user_obj["bannedAt"] = now_i
+    if pl and pl.get("email") and pl["email"] in st.get("users", {}):
+        u = st["users"][pl["email"]]
+        u["banned"] = True
+        u["banReason"] = reason
+        u["bannedAt"] = now_i
+    if player_id and player_id in st.get("players", {}):
+        st["players"][player_id]["banned"] = True
+        st["players"][player_id]["banReason"] = reason
+        st["players"][player_id]["bannedAt"] = now_i
+
+
+def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl: dict | None, path: str, body: dict) -> str | None:
+    # Already banned?
+    if (pl and pl.get("banned")) or (user_obj and user_obj.get("banned")):
+        return (user_obj or pl or {}).get("banReason") or "Аккаунт заблокирован навсегда за нарушение правил."
+
+    # 1. Check suspicious client balance tampering
+    if "clientBalance" in body and body.get("clientBalance") is not None:
+        try:
+            cb = int(body.get("clientBalance"))
+            if cb < 0 or cb > MAX_BALANCE:
+                _ban_entity(st, player_id, user_obj, pl, "Навсегда: попытка подмены баланса.")
+                return "Аккаунт заблокирован навсегда: попытка накрутки баланса."
+        except (ValueError, TypeError):
+            _ban_entity(st, player_id, user_obj, pl, "Навсегда: некорректные данные баланса.")
+            return "Аккаунт заблокирован навсегда: нарушение безопасности."
+
+    # 2. Check negative / absurd bet values on game endpoints
+    if path.startswith("/api/games/") and "bet" in body:
+        try:
+            b_val = int(body.get("bet"))
+            if b_val <= 0 or b_val > MAX_BALANCE:
+                _ban_entity(st, player_id, user_obj, pl, "Навсегда: попытка передать некорректную/отрицательную ставку.")
+                return "Аккаунт заблокирован навсегда: попытка накрутки через ставку."
+        except (ValueError, TypeError):
+            _ban_entity(st, player_id, user_obj, pl, "Навсегда: подделка параметров ставки.")
+            return "Аккаунт заблокирован навсегда: нарушение безопасности."
+
+    # 3. Check burst automation (>30 game/order requests in 5 seconds)
+    if path.startswith("/api/games/") or path.startswith("/api/orders/"):
+        t = _now()
+        key = (user_obj.get("email") if user_obj else player_id) or "anon"
+        arr = [x for x in _ACTION_TIMESTAMPS.get(key, []) if t - x <= 5.0]
+        arr.append(t)
+        _ACTION_TIMESTAMPS[key] = arr
+        if len(arr) > 30:
+            _ban_entity(st, player_id, user_obj, pl, "Навсегда: обнаружена автоматизация / спам-накрутка.")
+            return "Аккаунт заблокирован навсегда: обнаружена автоматизация."
+
+    return None
+
+
+def _push_live_event(st: dict, nick: str, game: str, text_ru: str, win_bsk: int) -> None:
+    feed = st.setdefault("liveFeed", [])
+    clean = _sanitize_public_nick(nick)
+    feed.insert(0, {
+        "nick": clean,
+        "game": game,
+        "text": text_ru,
+        "win": int(win_bsk),
+        "ts": int(_now()),
+    })
+    del feed[20:]
 
 
 def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
@@ -784,7 +886,7 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
         dep = max(0, int(p.get("totalDepositedBsk", 0)))
         if bal == 0 and rounds == 0 and dep == 0:
             continue
-        lvl = (dep // 500) + 1
+        lvl = _calc_account_level(dep)
         items.append({
             "nick": _sanitize_public_nick(p.get("nick")),
             "balance": bal,
@@ -839,6 +941,7 @@ def _settle_bj_stand(pl: dict, game: dict) -> dict:
         payout = bet * 2
         pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
         pl["wins"] = int(pl.get("wins", 0)) + 1
+        _push_live_event(st, pl.get("nick"), "Blackjack", f"выиграл +{payout} BSK в Блэкджек VIP", payout)
         outcome = "win"
         delta = payout - bet
         msg = f"Победа! +{payout} BSK"
@@ -912,6 +1015,10 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             player_id = f"{session_user['nick']} ({session_user['email']})"
 
         if path in ("/api/auth/register", "/api/auth/login", "/api/register", "/api/login"):
+            ban_pre = _check_anticheat_and_ban(st, player_id, session_user, None, path, body)
+            if ban_pre:
+                save_state(st)
+                return 403, {"ok": False, "banned": True, "banReason": ban_pre, "error": ban_pre}
             is_reg = path in ("/api/auth/register", "/api/register")
             email = str(body.get("email") or body.get("username") or "").strip().lower()
             password = str(body.get("password") or "")
@@ -1028,6 +1135,16 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
         pl = get_or_create_player(st, player_id)
         if session_user:
             pl = _sync_player_with_user(st, player_id, session_user)
+
+        ban_err = _check_anticheat_and_ban(st, player_id, session_user, pl, path, body)
+        if ban_err:
+            save_state(st)
+            return 403, {
+                "ok": False,
+                "banned": True,
+                "banReason": ban_err,
+                "error": ban_err,
+            }
 
         if path == "/api/bonus/welcome":
             user_obj = session_user
@@ -1313,11 +1430,19 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
 
         if path == "/api/games/roulette":
             bet = int(body.get("bet") or 0)
-            pick = str(body.get("pick") or "red")
+            raw_picks = body.get("picks")
+            if isinstance(raw_picks, list) and raw_picks:
+                picks = [str(x).strip() for x in raw_picks if str(x).strip()]
+            else:
+                picks = [str(body.get("pick") or "red").strip()]
+            picks = list(dict.fromkeys(picks))
+
             if bet <= 0 or bet > MAX_BALANCE:
                 return 400, {"ok": False, "error": "Некорректная ставка."}
-            if pick not in ("red", "black", "even", "zero"):
+            if not picks or len(picks) > 2 or any(p not in ("red", "black", "even", "odd", "zero") for p in picks):
                 return 400, {"ok": False, "error": "Некорректный выбор исхода."}
+            if ("red" in picks and "black" in picks) or ("even" in picks and "odd" in picks) or ("zero" in picks and len(picks) > 1):
+                return 400, {"ok": False, "error": "Несовместимая комбинация исходов."}
             if int(pl.get("balance", 0)) < bet:
                 return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
 
@@ -1327,23 +1452,37 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             num = random.randint(0, 36)
             is_red = num in RED_NUMBERS
             is_black = num != 0 and not is_red
+            is_even = num != 0 and (num % 2 == 0)
+            is_odd = num != 0 and (num % 2 == 1)
             color_ru = "ЗЕЛЁНОЕ (ZERO)" if num == 0 else ("КРАСНОЕ" if is_red else "ЧЁРНОЕ")
+            parity_ru = "" if num == 0 else (", ЧЁТНОЕ" if is_even else ", НЕЧЁТНОЕ")
 
-            won = False
-            mult = 0
-            if pick == "red" and is_red:
-                won, mult = True, 2
-            elif pick == "black" and is_black:
-                won, mult = True, 2
-            elif pick == "even" and num != 0 and num % 2 == 0:
-                won, mult = True, 2
-            elif pick == "zero" and num == 0:
-                won, mult = True, 14
+            def _match_one(p: str) -> bool:
+                if p == "red":
+                    return is_red
+                if p == "black":
+                    return is_black
+                if p == "even":
+                    return is_even
+                if p == "odd":
+                    return is_odd
+                if p == "zero":
+                    return num == 0
+                return False
+
+            if len(picks) == 1:
+                won = _match_one(picks[0])
+                mult = 14 if (won and picks[0] == "zero") else (2 if won else 0)
+            else:
+                # Combined 2-condition bet (e.g. red + even): both must hit -> 4x payout
+                won = all(_match_one(p) for p in picks)
+                mult = 4 if won else 0
 
             payout = bet * mult if won else 0
             if won:
                 pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                 pl["wins"] = int(pl.get("wins", 0)) + 1
+                _push_live_event(st, pl.get("nick"), "Roulette", f"выбил {num} ({color_ru}) в Рулетке и выиграл +{payout} BSK ({mult}x)", payout)
 
             if pl.get("email") and pl["email"] in st.get("users", {}):
                 u = st["users"][pl["email"]]
@@ -1355,8 +1494,9 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             return 200, {
                 "ok": True,
                 "num": num,
-                "colorRu": color_ru,
+                "colorRu": color_ru + parity_ru,
                 "won": won,
+                "mult": mult,
                 "payout": payout,
                 "delta": payout - bet,
                 "balance": pl["balance"],
@@ -1432,6 +1572,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             if not game or len(game["opened"]) == 0:
                 return 400, {"ok": False, "error": "Откройте хотя бы одну безопасную клетку."}
 
+            all_mines = sorted(game["mines"])
             payout = int(math.floor(game["bet"] * game["mult"]))
             _active_mines.pop(player_id, None)
             pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
@@ -1444,8 +1585,10 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 u["rounds"] = pl["rounds"]
                 u["wins"] = pl["wins"]
 
+            if payout > game["bet"]:
+                _push_live_event(st, pl.get("nick"), "Mines", f"забрал +{payout} BSK ({game['mult']:.2f}x) в Boss Mines", payout)
             save_state(st)
-            return 200, {"ok": True, "payout": payout, "balance": pl["balance"]}
+            return 200, {"ok": True, "payout": payout, "mines": all_mines, "balance": pl["balance"]}
 
         if path == "/api/games/crash/launch":
             bet = int(body.get("bet") or 0)
@@ -1497,6 +1640,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 payout = int(math.floor(game["bet"] * used_mult))
                 pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                 pl["wins"] = int(pl.get("wins", 0)) + 1
+                _push_live_event(st, pl.get("nick"), "Crash", f"забрал +{payout} BSK на {used_mult:.2f}x в Royal Crash", payout)
 
             if pl.get("email") and pl["email"] in st.get("users", {}):
                 u = st["users"][pl["email"]]
@@ -1540,6 +1684,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
             if won:
                 pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
                 pl["wins"] = int(pl.get("wins", 0)) + 1
+                _push_live_event(st, pl.get("nick"), "Dice", f"выбил {rolled} и выиграл +{payout} BSK ({mult:.2f}x) в Royal Dice", payout)
 
             if pl.get("email") and pl["email"] in st.get("users", {}):
                 u = st["users"][pl["email"]]
@@ -1586,16 +1731,20 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
             now_ts = int(_now())
             real_online = sum(
                 1 for p in st.get("players", {}).values()
-                if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 180
+                if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 25
             )
             orders_list = [
                 o for o in st.get("orders", {}).values()
                 if o.get("playerId") == player_id or (pl.get("email") and o.get("targetEmail") == pl.get("email"))
             ]
+            is_banned = bool(pl.get("banned")) or bool(session_user and session_user.get("banned"))
+            ban_reason = (session_user or pl).get("banReason") or "Аккаунт заблокирован навсегда за нарушение правил."
             save_state(st)
             return 200, {
                 "ok": True,
                 "authenticated": bool(session_user),
+                "banned": is_banned,
+                "banReason": ban_reason if is_banned else "",
                 "user": ({"email": session_user["email"], "nick": session_user["nick"]} if session_user else None),
                 "balance": pl["balance"],
                 "welcomeClaimed": pl["welcomeClaimed"],
@@ -1604,6 +1753,7 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
                 "wins": pl["wins"],
                 "orders": orders_list,
                 "leaderboard": build_real_leaderboard(st, limit=10),
+                "liveFeed": st.get("liveFeed", [])[:12],
                 "realOnline": max(1, real_online),
                 "siteMode": st.get("siteMode", "open"),
                 "siteNotice": st.get("siteNotice", ""),
@@ -1655,7 +1805,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             self._send_json(code, data)
             return
 
-        if path in ("/", "/index.html", "/BossRoyal-v8_4.html"):
+        if path in ("/", "/index.html", "/BossRoyal-v8_4.html", "/BossRoyal-v8_9_2.html", "/BossRoyal-v8_9_3.html"):
             if not HTML_FILE.exists():
                 self.send_error(404, "BossRoyal-v8_4.html not found")
                 return
