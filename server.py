@@ -6,6 +6,7 @@ import os
 import random
 import re
 import secrets
+import shutil
 import threading
 import time
 import urllib.error
@@ -138,6 +139,21 @@ def _default_state() -> dict:
     }
 
 
+def _backup_state_file() -> None:
+    if not STATE_FILE.exists():
+        return
+    try:
+        bak_dir = DATA_DIR / "backups"
+        bak_dir.mkdir(parents=True, exist_ok=True)
+        ts_name = f"state_{int(_now())}.json"
+        shutil.copy2(STATE_FILE, bak_dir / ts_name)
+        all_baks = sorted(bak_dir.glob("state_*.json"))
+        for old_bak in all_baks[:-25]:
+            old_bak.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
 def load_state() -> dict:
     with _state_lock:
         return _load_state_unlocked()
@@ -146,26 +162,35 @@ def load_state() -> dict:
 def _load_state_unlocked() -> dict:
     if not STATE_FILE.exists() and LEGACY_STATE_FILE.exists():
         try:
-            STATE_FILE.write_text(LEGACY_STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+            legacy_raw = json.loads(LEGACY_STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(legacy_raw, dict) and (
+                legacy_raw.get("users") or legacy_raw.get("players") or legacy_raw.get("orders")
+            ):
+                STATE_FILE.write_text(LEGACY_STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
         except Exception:
             pass
     if not STATE_FILE.exists():
         st = _default_state()
         save_state(st)
         return st
-    try:
-        raw = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            return _default_state()
-        base = _default_state()
-        base.update(raw)
-        if not base.get("secretKey"):
-            base["secretKey"] = secrets.token_hex(32)
-        if base.get("siteMode") not in ("open", "maintenance", "updating"):
-            base["siteMode"] = "open"
-        return base
-    except Exception:
-        return _default_state()
+
+    for candidate in (STATE_FILE, STATE_FILE.with_name(f"{STATE_FILE.name}.bak")):
+        if not candidate.exists():
+            continue
+        try:
+            raw = json.loads(candidate.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                base = _default_state()
+                base.update(raw)
+                if not base.get("secretKey"):
+                    base["secretKey"] = secrets.token_hex(32)
+                if base.get("siteMode") not in ("open", "maintenance", "updating"):
+                    base["siteMode"] = "open"
+                return base
+        except Exception:
+            continue
+
+    return _default_state()
 
 
 def save_state(st: dict) -> None:
@@ -180,6 +205,7 @@ def save_state(st: dict) -> None:
         except Exception:
             pass
         os.replace(tmp, STATE_FILE)
+        _backup_state_file()
 
 
 def allow_request(ip: str) -> bool:

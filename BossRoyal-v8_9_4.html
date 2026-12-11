@@ -3844,9 +3844,9 @@
             }
             if (typeof data.balance === 'number') {
                 state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
-                if (typeof data.rounds === 'number') state.rounds = data.rounds;
-                if (typeof data.wins === 'number') state.wins = data.wins;
-                if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = data.totalDepositedBsk;
+                if (typeof data.rounds === 'number') state.rounds = Math.max(0, Math.floor(data.rounds));
+                if (typeof data.wins === 'number') state.wins = Math.max(0, Math.floor(data.wins));
+                if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
                 if (typeof data.welcomeClaimed === 'boolean') {
                     const nextWelcome = Boolean(data.welcomeClaimed) || isWelcomeClaimedLocal();
                     state.welcomeClaimed = nextWelcome;
@@ -3859,6 +3859,7 @@
                         }
                     } catch {}
                 }
+                saveUserState();
                 syncUI();
             }
             if (Array.isArray(data.orders)) {
