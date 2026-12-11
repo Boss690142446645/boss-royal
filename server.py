@@ -22,7 +22,6 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
 LEGACY_STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
 HTML_CANDIDATES = [
-    BASE_DIR / "BossRoyal-v8_9_4_3.html",
     BASE_DIR / "BossRoyal-v8_9_4.html",
     BASE_DIR / "BossRoyal-v8_9_4_2.html",
     BASE_DIR / "BossRoyal-v8_9_3_2.html",
@@ -113,7 +112,7 @@ def _hash_password(password: str, salt: str) -> str:
 
 
 def _default_player(player_id: str, nick: str | None = None, email: str | None = None) -> dict:
-    clean_nick = _sanitize_public_nick(nick or player_id or "Player")
+    clean_nick = (nick or player_id or "Player").strip()[:24] or "Player"
     return {
         "playerId": player_id,
         "nick": clean_nick,
@@ -373,7 +372,7 @@ def send_admin_order_message(order: dict) -> None:
     if order["type"] == "deposit":
         text = (
             f"💰 <b>НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{req_id}</b>\n\n"
-            f"👤 <b>Игрок:</b> <code>{_sanitize_public_nick(order['playerId'])}</code>\n"
+            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
             f"💬 <b>Контакт / TG:</b> {order['senderNote']}\n"
             f"💵 <b>Оплата:</b> {order['payDesc']}\n"
             f"📍 <b>Реквизит:</b> <code>{order['targetAddr']}</code>\n"
@@ -384,7 +383,7 @@ def send_admin_order_message(order: dict) -> None:
     else:
         text = (
             f"📤 <b>ЗАЯВКА НА ВЫВОД СРЕДСТВ #{req_id}</b>\n\n"
-            f"👤 <b>Игрок:</b> <code>{_sanitize_public_nick(order['playerId'])}</code>\n"
+            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
             f"🪙 <b>Списано:</b> <b>{order['coins']} BSK</b>\n"
             f"💸 <b>К выплате (после 5%):</b> <b>{order['payoutStr']}</b>\n"
             f"👛 <b>Кошелёк / Сеть:</b> {order['network']}\n"
@@ -440,8 +439,7 @@ def _format_pending_orders(st: dict) -> tuple[str, dict | None]:
         req_id = o.get("reqId")
         is_dep = o.get("type") == "deposit"
         kind = "💰 Пополнение" if is_dep else "📤 Вывод"
-        clean_nick = _sanitize_public_nick(o.get("playerId"))
-        lines.append(f"• <b>#{req_id}</b> — {kind}: <b>{o.get('coins')} BSK</b> ({clean_nick})")
+        lines.append(f"• <b>#{req_id}</b> — {kind}: <b>{o.get('coins')} BSK</b> ({o.get('playerId')})")
         ok_cb = f"dep_ok:{req_id}" if is_dep else f"wd_ok:{req_id}"
         no_cb = f"dep_no:{req_id}" if is_dep else f"wd_no:{req_id}"
         buttons.append([
@@ -641,7 +639,6 @@ def process_telegram_updates(st: dict) -> bool:
 
         changed = True
         player_id = order.get("playerId", "")
-        clean_player_label = _sanitize_public_nick(player_id)
         coins = max(0, int(order.get("coins", 0)))
         pl = st.get("players", {}).get(player_id)
 
@@ -657,7 +654,7 @@ def process_telegram_updates(st: dict) -> bool:
                         u["balance"] = pl["balance"]
                         u["totalDepositedBsk"] = pl["totalDepositedBsk"]
             new_text = (cq_msg.get("text") or "") + f"\n\n✅ <b>ПОДТВЕРЖДЕНО (+{coins} BSK начислено)</b>"
-            answer_text = f"Зачислено +{coins} BSK игроку {clean_player_label}"
+            answer_text = f"Зачислено +{coins} BSK игроку {player_id}"
         elif action == "dep_no":
             order["status"] = "rejected"
             new_text = (cq_msg.get("text") or "") + "\n\n❌ <b>ОТКЛОНЕНО</b>"
@@ -716,9 +713,7 @@ def get_or_create_player(st: dict, player_id: str, nick: str | None = None, emai
     pl = players[clean_id]
     pl["lastActive"] = int(_now())
     if nick and not pl.get("email"):
-        pl["nick"] = _sanitize_public_nick(nick)
-    elif pl.get("nick"):
-        pl["nick"] = _sanitize_public_nick(pl.get("nick"))
+        pl["nick"] = nick.strip()[:24]
     if email:
         pl["email"] = email.strip().lower()
     return pl
@@ -746,7 +741,7 @@ def _resolve_session_user(st: dict, token: str | None) -> dict | None:
         return u
     for pl in st.get("players", {}).values():
         if isinstance(pl, dict) and str(pl.get("email") or "").strip().lower() == email:
-            nick = _sanitize_public_nick(pl.get("nick") or email.split("@")[0])
+            nick = str(pl.get("nick") or email.split("@")[0]).strip()[:24] or email.split("@")[0]
             salt = secrets.token_hex(16)
             u_new = {
                 "email": email,
@@ -777,8 +772,7 @@ def _issue_session_token(st: dict, email: str) -> str:
 
 def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
     email = user["email"]
-    nick = _sanitize_public_nick(user["nick"])
-    user["nick"] = nick
+    nick = user["nick"]
     canonical_pid = f"{nick} ({email})"
     pl_canon = get_or_create_player(st, canonical_pid, nick=nick, email=email)
 
@@ -1071,7 +1065,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             is_reg = path in ("/api/auth/register", "/api/register")
             email = str(body.get("email") or body.get("username") or "").strip().lower()
             password = str(body.get("password") or "")
-            nick = _sanitize_public_nick(body.get("nick") or body.get("username") or "")
+            nick = str(body.get("nick") or body.get("username") or "").strip()[:24]
             lock_key = f"auth:{email or 'anon'}"
             rem_lock = _check_login_lock(lock_key)
             if rem_lock > 0:
@@ -1089,7 +1083,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 if email in users:
                     return 409, {"ok": False, "error": "Аккаунт с таким Email уже зарегистрирован."}
                 for existing_u in users.values():
-                    if _sanitize_public_nick(existing_u.get("nick")).lower() == nick.lower():
+                    if str(existing_u.get("nick") or "").strip().lower() == nick.strip().lower():
                         return 409, {"ok": False, "error": "Этот никнейм уже занят другим игроком."}
                 salt = secrets.token_hex(16)
                 guest_id = str(body.get("guestId") or player_id).strip()[:80]
@@ -1106,6 +1100,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     init_wins = max(0, int(guest_pl.get("wins", 0)))
                     init_welcome = bool(guest_pl.get("welcomeClaimed", False))
                 c_bal = min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0)))
+                c_dep = max(0, int(body.get("clientTotalDepositedBsk") or 0))
                 c_rounds = max(0, int(body.get("clientRounds") or 0))
                 c_wins = max(0, int(body.get("clientWins") or 0))
                 c_welcome = bool(body.get("clientWelcomeClaimed", False))
@@ -1151,13 +1146,14 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                         return 429, {"ok": False, "error": f"Слишком много неверных попыток. Вход заблокирован на {locked_sec} сек."}
                     return 401, {"ok": False, "error": "Неверный пароль."}
                 _clear_login_failures(lock_key)
-                u["nick"] = _sanitize_public_nick(u.get("nick"))
                 c_bal = min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0)))
+                c_dep = max(0, int(body.get("clientTotalDepositedBsk") or 0))
                 c_rounds = max(0, int(body.get("clientRounds") or 0))
                 c_wins = max(0, int(body.get("clientWins") or 0))
                 c_welcome = bool(body.get("clientWelcomeClaimed", False))
                 if c_bal > int(u.get("balance", 0)):
                     u["balance"] = c_bal
+                # Keep server-authoritative totalDepositedBsk across re-logins and page refreshes
                 if c_rounds > int(u.get("rounds", 0)):
                     u["rounds"] = c_rounds
                 if c_wins > int(u.get("wins", 0)):
@@ -1797,9 +1793,17 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             if int(pl.get("balance", 0)) < price:
                 return 400, {"ok": False, "error": f"Недостаточно BSK для открытия кейса ({price} BSK)."}
 
-            weights = [float(it["weight"]) for it in cfg["items"]]
-            won_item = random.choices(cfg["items"], weights=weights, k=1)[0]
-            won_idx = cfg["items"].index(won_item)
+            total_w = sum(it["weight"] for it in cfg["items"])
+            roll = random.randint(1, total_w)
+            acc = 0
+            won_idx = 0
+            for idx, it in enumerate(cfg["items"]):
+                acc += it["weight"]
+                if roll <= acc:
+                    won_idx = idx
+                    break
+
+            won_item = cfg["items"][won_idx]
             payout = int(won_item["bsk"])
             pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) - price + payout))
             pl["rounds"] = int(pl.get("rounds") or 0) + 1
@@ -1884,7 +1888,7 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
                 "authenticated": bool(session_user),
                 "banned": is_banned,
                 "banReason": ban_reason if is_banned else "",
-                "user": ({"email": session_user["email"], "nick": _sanitize_public_nick(session_user["nick"])} if session_user else None),
+                "user": ({"email": session_user["email"], "nick": session_user["nick"]} if session_user else None),
                 "balance": pl["balance"],
                 "welcomeClaimed": pl["welcomeClaimed"],
                 "totalDepositedBsk": pl["totalDepositedBsk"],
@@ -1952,7 +1956,6 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             "/BossRoyal-v8_9_3.html",
             "/BossRoyal-v8_9_4.html",
             "/BossRoyal-v8_9_4_2.html",
-            "/BossRoyal-v8_9_4_3.html",
             "/BossRoyal-v8_4_3_4_2_2.html",
         ):
             if not HTML_FILE.exists():
