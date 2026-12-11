@@ -2982,6 +2982,27 @@
     }
 
     function loadUserState() {
+    try {
+        if (localStorage.getItem('br_lvl_reset_v1') !== '1') {
+            localStorage.setItem('br_lvl_reset_v1', '1');
+            const rawUsers = JSON.parse(localStorage.getItem('br_users_db') || '{}');
+            if (rawUsers && typeof rawUsers === 'object') {
+                Object.keys(rawUsers).forEach(k => {
+                    if (rawUsers[k] && typeof rawUsers[k] === 'object') {
+                        rawUsers[k].totalDepositedBsk = 0;
+                    }
+                });
+                localStorage.setItem('br_users_db', JSON.stringify(rawUsers));
+            }
+            const rawGuest = JSON.parse(localStorage.getItem('br_guest_state') || 'null');
+            if (rawGuest && rawGuest.data) {
+                rawGuest.data.totalDepositedBsk = 0;
+                rawGuest.sig = signData(rawGuest.data);
+                localStorage.setItem('br_guest_state', JSON.stringify(rawGuest));
+            }
+        }
+    } catch {}
+
         const savedTok = getSessionToken();
         if (currentUserEmail) {
             const users = getUsersMap();
@@ -3136,8 +3157,8 @@
                 ? resp.welcomeClaimed
                 : Boolean(state.welcomeClaimed || (users[email] && users[email].welcomeClaimed));
             const mergedDep = typeof resp.totalDepositedBsk === 'number'
-                ? Math.max(resp.totalDepositedBsk, Number(state.totalDepositedBsk) || 0)
-                : Number(state.totalDepositedBsk) || 0;
+                ? Math.max(0, Math.floor(resp.totalDepositedBsk))
+                : 0;
             const mergedRounds = typeof resp.rounds === 'number'
                 ? Math.max(resp.rounds, Number(state.rounds) || 0)
                 : Number(state.rounds) || 0;
@@ -3784,7 +3805,6 @@
             let txt = String(rawNick || 'Player').trim();
             txt = txt.replace(/\s*\([^)]*\)/g, '').trim();
             if (txt.includes('@')) txt = txt.split('@')[0].trim();
-            txt = txt.replace(/^@+/, '').replace(/\s+/g, ' ').trim();
             return txt.slice(0, 24) || 'Player';
         }
 
@@ -5313,10 +5333,7 @@
             if (payout >= cfg.price) playWinSound();
             else playLoseSound();
         } catch (err) {
-            const rawMsg = err && err.message ? String(err.message) : 'Ошибка открытия кейса';
-            document.getElementById('case-result-banner').textContent = rawMsg.includes('502')
-                ? 'Сервер временно перезапускается или не отвечает (502). Подождите пару секунд и нажмите «Открыть» ещё раз.'
-                : rawMsg;
+            document.getElementById('case-result-banner').textContent = err.message || 'Ошибка открытия кейса';
         } finally {
             caseSpinning = false;
             if (openBtn) openBtn.disabled = false;

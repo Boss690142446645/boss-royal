@@ -1,3 +1,17 @@
 {
-  "users": {}
+  "_levelResetApplied_v1": true,
+  "users": {},
+  "players": {},
+  "orders": [],
+  "liveFeed": [],
+  "sessions": {},
+  "security": {
+    "bans": {},
+    "strikes": {},
+    "events": []
+  },
+  "siteControl": {
+    "mode": "open",
+    "notice": ""
+  }
 }

@@ -186,6 +186,11 @@ def _load_state_unlocked() -> dict:
                     base["secretKey"] = secrets.token_hex(32)
                 if base.get("siteMode") not in ("open", "maintenance", "updating"):
                     base["siteMode"] = "open"
+                if _apply_one_time_level_reset(base):
+                    try:
+                        save_state(base)
+                    except Exception:
+                        pass
                 return base
         except Exception:
             continue
@@ -808,9 +813,20 @@ def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
     if "@" in txt:
         txt = txt.split("@", 1)[0].strip()
-    txt = txt.lstrip("@").strip()
-    txt = re.sub(r"\s+", " ", txt).strip()
     return (txt[:24] or "Player")
+
+
+def _apply_one_time_level_reset(st: dict) -> bool:
+    if st.get("_levelResetApplied_v1"):
+        return False
+    for u in st.get("users", {}).values():
+        if isinstance(u, dict):
+            u["totalDepositedBsk"] = 0
+    for p in st.get("players", {}).values():
+        if isinstance(p, dict):
+            p["totalDepositedBsk"] = 0
+    st["_levelResetApplied_v1"] = True
+    return True
 
 
 def _calc_account_level(total_deposited_bsk: int) -> int:
@@ -1079,7 +1095,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 c_wins = max(0, int(body.get("clientWins") or 0))
                 c_welcome = bool(body.get("clientWelcomeClaimed", False))
                 init_bal = max(init_bal, c_bal)
-                init_dep = max(init_dep, c_dep)
+                init_dep = 0
                 init_rounds = max(init_rounds, c_rounds)
                 init_wins = max(init_wins, c_wins)
                 init_welcome = bool(init_welcome or c_welcome)
@@ -1127,8 +1143,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 c_welcome = bool(body.get("clientWelcomeClaimed", False))
                 if c_bal > int(u.get("balance", 0)):
                     u["balance"] = c_bal
-                if c_dep > int(u.get("totalDepositedBsk", 0)):
-                    u["totalDepositedBsk"] = c_dep
+                # Keep server-authoritative totalDepositedBsk across re-logins and page refreshes
                 if c_rounds > int(u.get("rounds", 0)):
                     u["rounds"] = c_rounds
                 if c_wins > int(u.get("wins", 0)):
