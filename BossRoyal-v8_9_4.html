@@ -3784,6 +3784,7 @@
             let txt = String(rawNick || 'Player').trim();
             txt = txt.replace(/\s*\([^)]*\)/g, '').trim();
             if (txt.includes('@')) txt = txt.split('@')[0].trim();
+            txt = txt.replace(/^@+/, '').replace(/\s+/g, ' ').trim();
             return txt.slice(0, 24) || 'Player';
         }
 
@@ -5312,7 +5313,10 @@
             if (payout >= cfg.price) playWinSound();
             else playLoseSound();
         } catch (err) {
-            document.getElementById('case-result-banner').textContent = err.message || 'Ошибка открытия кейса';
+            const rawMsg = err && err.message ? String(err.message) : 'Ошибка открытия кейса';
+            document.getElementById('case-result-banner').textContent = rawMsg.includes('502')
+                ? 'Сервер временно перезапускается или не отвечает (502). Подождите пару секунд и нажмите «Открыть» ещё раз.'
+                : rawMsg;
         } finally {
             caseSpinning = false;
             if (openBtn) openBtn.disabled = false;

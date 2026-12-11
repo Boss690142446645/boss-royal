@@ -808,6 +808,8 @@ def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
     if "@" in txt:
         txt = txt.split("@", 1)[0].strip()
+    txt = txt.lstrip("@").strip()
+    txt = re.sub(r"\s+", " ", txt).strip()
     return (txt[:24] or "Player")
 
 
