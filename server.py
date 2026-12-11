@@ -1703,6 +1703,99 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
                 "balance": pl["balance"],
             }
 
+
+        if path == "/api/games/cases/open":
+            case_id = str(body.get("caseId") or "").strip().lower()
+            case_defs = {
+                "starter": {
+                    "name": "Starter Case",
+                    "price": 50,
+                    "items": [
+                        {"label": "15 BSK", "bsk": 15, "rarity": "common", "weight": 35},
+                        {"label": "35 BSK", "bsk": 35, "rarity": "common", "weight": 25},
+                        {"label": "60 BSK", "bsk": 60, "rarity": "rare", "weight": 20},
+                        {"label": "120 BSK", "bsk": 120, "rarity": "epic", "weight": 12},
+                        {"label": "250 BSK", "bsk": 250, "rarity": "legendary", "weight": 6},
+                        {"label": "500 BSK", "bsk": 500, "rarity": "mythic", "weight": 2},
+                    ],
+                },
+                "vip": {
+                    "name": "Royal VIP Case",
+                    "price": 250,
+                    "items": [
+                        {"label": "100 BSK", "bsk": 100, "rarity": "common", "weight": 30},
+                        {"label": "200 BSK", "bsk": 200, "rarity": "common", "weight": 25},
+                        {"label": "350 BSK", "bsk": 350, "rarity": "rare", "weight": 22},
+                        {"label": "600 BSK", "bsk": 600, "rarity": "epic", "weight": 13},
+                        {"label": "1 200 BSK", "bsk": 1200, "rarity": "legendary", "weight": 7},
+                        {"label": "2 500 BSK", "bsk": 2500, "rarity": "mythic", "weight": 3},
+                    ],
+                },
+                "jackpot": {
+                    "name": "Boss Jackpot",
+                    "price": 1000,
+                    "items": [
+                        {"label": "400 BSK", "bsk": 400, "rarity": "common", "weight": 28},
+                        {"label": "800 BSK", "bsk": 800, "rarity": "common", "weight": 25},
+                        {"label": "1 500 BSK", "bsk": 1500, "rarity": "rare", "weight": 22},
+                        {"label": "3 000 BSK", "bsk": 3000, "rarity": "epic", "weight": 14},
+                        {"label": "6 000 BSK", "bsk": 6000, "rarity": "legendary", "weight": 8},
+                        {"label": "15 000 BSK", "bsk": 15000, "rarity": "mythic", "weight": 3},
+                    ],
+                },
+            }
+            cfg = case_defs.get(case_id)
+            if not cfg:
+                return 400, {"ok": False, "error": "Неизвестный кейс."}
+
+            price = int(cfg["price"])
+            if pl["balance"] < price:
+                return 400, {"ok": False, "error": f"Недостаточно BSK для открытия кейса ({price} BSK)."}
+
+            total_w = sum(it["weight"] for it in cfg["items"])
+            roll = random.randint(1, total_w)
+            acc = 0
+            won_idx = 0
+            for idx, it in enumerate(cfg["items"]):
+                acc += it["weight"]
+                if roll <= acc:
+                    won_idx = idx
+                    break
+
+            won_item = cfg["items"][won_idx]
+            payout = int(won_item["bsk"])
+            pl["balance"] = max(0, min(MAX_BALANCE, pl["balance"] - price + payout))
+            pl["rounds"] = int(pl.get("rounds") or 0) + 1
+            if payout >= price:
+                pl["wins"] = int(pl.get("wins") or 0) + 1
+            pl["lastSeen"] = _now()
+            if user_obj is not None:
+                user_obj["balance"] = pl["balance"]
+                user_obj["rounds"] = pl["rounds"]
+                user_obj["wins"] = pl["wins"]
+
+            if payout >= 500:
+                _push_live_event(
+                    st,
+                    _sanitize_public_nick(pl.get("nick")),
+                    cfg["name"],
+                    f"выбил {won_item['label']} в {cfg['name']}!",
+                    payout,
+                )
+
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "caseId": case_id,
+                "caseName": cfg["name"],
+                "price": price,
+                "wonIndex": won_idx,
+                "wonItem": {k: v for k, v in won_item.items() if k != "weight"},
+                "payout": payout,
+                "delta": payout - price,
+                "balance": pl["balance"],
+            }
+
         return 404, {"ok": False, "error": "Маршрут не найден."}
 
 

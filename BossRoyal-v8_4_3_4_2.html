@@ -1095,6 +1095,140 @@
             color: var(--accent);
         }
 
+
+        /* CASES STUDIO */
+        .cases-studio {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            margin-bottom: 30px;
+        }
+        .cases-selector-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+        .case-pick-card {
+            background: var(--bg-card);
+            border: 1.5px solid var(--border-color);
+            border-radius: 20px;
+            padding: 18px 16px;
+            cursor: pointer;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .case-pick-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(245, 185, 66, 0.55);
+        }
+        .case-pick-card.active {
+            border-color: var(--accent);
+            background: linear-gradient(155deg, rgba(245, 185, 66, 0.14), var(--bg-card));
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), 0 0 22px var(--accent-glow);
+        }
+        .case-pick-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .case-price-pill {
+            background: rgba(245, 185, 66, 0.16);
+            color: var(--accent);
+            border: 1px solid rgba(245, 185, 66, 0.35);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 800;
+        }
+        .case-spinner-stage {
+            background: radial-gradient(circle at 50% 15%, #1e293b 0%, #090d16 100%);
+            border: 1px solid var(--border-color);
+            border-radius: 22px;
+            padding: 20px 16px;
+            box-shadow: 0 18px 44px rgba(0,0,0,0.38);
+        }
+        .case-spinner-window {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            border: 2px solid rgba(245, 185, 66, 0.35);
+            background: rgba(7, 10, 15, 0.85);
+            padding: 14px 0;
+        }
+        .case-spinner-pointer {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 3px;
+            transform: translateX(-50%);
+            background: linear-gradient(to bottom, #fde047, #f5b942, #fde047);
+            box-shadow: 0 0 14px rgba(250, 204, 21, 0.9);
+            z-index: 6;
+            pointer-events: none;
+        }
+        .case-spinner-pointer::before {
+            content: "▼";
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fde047;
+            font-size: 0.95rem;
+            text-shadow: 0 0 10px rgba(250, 204, 21, 0.8);
+        }
+        .case-spinner-track {
+            display: flex;
+            gap: 10px;
+            will-change: transform;
+            padding-left: 12px;
+        }
+        .case-reel-card {
+            flex: 0 0 132px;
+            height: 112px;
+            border-radius: 14px;
+            background: var(--bg-card);
+            border: 1.5px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+        .case-reel-card.rar-common { border-color: rgba(148, 163, 184, 0.45); }
+        .case-reel-card.rar-rare { border-color: rgba(56, 189, 248, 0.65); background: radial-gradient(circle at top, rgba(56,189,248,0.14), var(--bg-card)); }
+        .case-reel-card.rar-epic { border-color: rgba(168, 85, 247, 0.7); background: radial-gradient(circle at top, rgba(168,85,247,0.16), var(--bg-card)); }
+        .case-reel-card.rar-legendary { border-color: rgba(245, 185, 66, 0.85); background: radial-gradient(circle at top, rgba(245,185,66,0.2), var(--bg-card)); }
+        .case-reel-card.rar-mythic { border-color: #f43f5e; box-shadow: 0 0 18px rgba(244,63,94,0.35); background: radial-gradient(circle at top, rgba(244,63,94,0.22), var(--bg-card)); }
+        .case-reel-val { font-size: 0.98rem; font-weight: 900; color: var(--text-main); }
+        .case-reel-rar { font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); }
+        .case-drops-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .case-drop-chip {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.78rem;
+            font-weight: 800;
+        }
+        @media (max-width: 768px) {
+            .cases-selector-grid { grid-template-columns: 1fr; }
+            .case-reel-card { flex: 0 0 112px; height: 100px; }
+        }
+
         /* LICENSE BLOCK */
         .license-showcase {
             background: var(--bg-card);
@@ -1717,7 +1851,7 @@
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M7.5 8a2.5 2.5 0 1 1 2.5-2.5V8H7.5zm9 0a2.5 2.5 0 1 0-2.5-2.5V8h2.5z"/></svg>
                         <span data-i18n="nav_cases">Кейсы</span>
                     </div>
-                    <span class="dev-tag-mini" data-i18n="soon_tag">В разработке</span>
+                    <span class="dev-tag-mini" style="background:rgba(16,185,129,0.18);color:#34d399;">NEW</span>
                 </div>
                 <div class="nav-item" id="nav-rules" onclick="openModal('rules-modal')">
                     <div class="nav-item-left">
@@ -1830,7 +1964,7 @@
 
                 <div class="cat-tabs">
                     <button class="cat-tab active" id="tab-cat-games" onclick="switchLobbyCategory('games')"><span data-i18n="cat_games">🎮 Игры (5)</span></button>
-                    <button class="cat-tab" id="tab-cat-cases" onclick="switchLobbyCategory('cases')"><span data-i18n="cat_cases">🎁 Кейсы</span> <span class="dev-tag-mini" data-i18n="soon_tag">В разработке</span></button>
+                    <button class="cat-tab" id="tab-cat-cases" onclick="switchLobbyCategory('cases')"><span data-i18n="cat_cases">🎁 Кейсы</span> <span class="dev-tag-mini" style="background:rgba(16,185,129,0.18);color:#34d399;">NEW</span></button>
                 </div>
 
                 <div id="lobby-cat-games">
@@ -1936,28 +2070,55 @@
                 </div>
 
                 <div id="lobby-cat-cases" style="display: none;">
-                    <div class="cases-dev-panel">
-                        <div style="font-size: 2.6rem; margin-bottom: 8px;">🎁</div>
-                        <h2 style="color: var(--accent); margin-bottom: 8px;">Раздел «Кейсы» в разработке</h2>
-                        <p style="color: var(--text-muted); font-size: 0.88rem; max-width: 520px; margin: 0 auto;">
-                            Скоро здесь появятся фирменные кейсы BossRoyal с мгновенным выпадением Boskoin (BSK) и множителей уровня.
-                        </p>
-                        <div class="cases-preview-row">
-                            <div class="case-mock">
-                                <div style="font-size: 2rem;">📦</div>
-                                <strong style="display:block; margin: 6px 0;">Starter Case</strong>
-                                <span style="font-size: 0.75rem; color: var(--accent);">Скоро</span>
+                    <div class="cases-studio">
+                        <div class="cases-selector-grid">
+                            <button type="button" class="case-pick-card active" id="case-card-starter" onclick="selectCaseType('starter')">
+                                <div class="case-pick-top">
+                                    <span style="font-size: 1.8rem;">📦</span>
+                                    <span class="case-price-pill">50 BSK</span>
+                                </div>
+                                <strong style="font-size: 1rem;">Starter Case</strong>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Частые прокруты • До 500 BSK</span>
+                            </button>
+
+                            <button type="button" class="case-pick-card" id="case-card-vip" onclick="selectCaseType('vip')">
+                                <div class="case-pick-top">
+                                    <span style="font-size: 1.8rem;">💼</span>
+                                    <span class="case-price-pill">250 BSK</span>
+                                </div>
+                                <strong style="font-size: 1rem;">Royal VIP Case</strong>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Сбалансированный риск • До 2 500 BSK</span>
+                            </button>
+
+                            <button type="button" class="case-pick-card" id="case-card-jackpot" onclick="selectCaseType('jackpot')">
+                                <div class="case-pick-top">
+                                    <span style="font-size: 1.8rem;">👑</span>
+                                    <span class="case-price-pill">1 000 BSK</span>
+                                </div>
+                                <strong style="font-size: 1rem;">Boss Jackpot</strong>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Крупный куш • До 15 000 BSK</span>
+                            </button>
+                        </div>
+
+                        <div class="case-spinner-stage">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+                                <div>
+                                    <h3 id="case-active-title" style="font-size:1.12rem;font-weight:900;color:var(--accent);">📦 Starter Case</h3>
+                                    <span id="case-active-sub" style="font-size:0.76rem;color:var(--text-muted);">Стоимость открытия: 50 BSK • Честный серверный RNG</span>
+                                </div>
+                                <button type="button" class="btn btn-gold" id="case-open-btn" onclick="openSelectedCase()">🎁 Открыть за 50 BSK</button>
                             </div>
-                            <div class="case-mock">
-                                <div style="font-size: 2rem;">💼</div>
-                                <strong style="display:block; margin: 6px 0;">Royal VIP Case</strong>
-                                <span style="font-size: 0.75rem; color: var(--accent);">Скоро</span>
+
+                            <div class="case-spinner-window" id="case-spinner-window">
+                                <div class="case-spinner-pointer"></div>
+                                <div class="case-spinner-track" id="case-spinner-track"></div>
                             </div>
-                            <div class="case-mock">
-                                <div style="font-size: 2rem;">👑</div>
-                                <strong style="display:block; margin: 6px 0;">Boss Jackpot</strong>
-                                <span style="font-size: 0.75rem; color: var(--accent);">Скоро</span>
+
+                            <div class="table-message" id="case-result-banner" style="margin: 14px auto 0; max-width: 560px;">
+                                Выберите кейс и нажмите «Открыть»
                             </div>
+
+                            <div class="case-drops-grid" id="case-drops-pool"></div>
                         </div>
                     </div>
                 </div>
@@ -4604,6 +4765,7 @@
             if (randBtn) randBtn.disabled = false;
             document.getElementById('mines-status').textContent = 'Открывайте безопасные клетки!';
             buildMinesBoard();
+        selectCaseType('starter');
         } catch (err) {
             document.getElementById('mines-status').textContent = err.message || 'Ошибка старта';
             document.getElementById('mines-start-btn').disabled = false;
@@ -4976,6 +5138,185 @@
     }
 
     let lastLeaderboardCache = [];
+
+
+    // --- CASES STUDIO (3 CASES) ---
+    const CASES_CATALOG = {
+        starter: {
+            id: 'starter',
+            name: 'Starter Case',
+            icon: '📦',
+            price: 50,
+            items: [
+                { label: '15 BSK', bsk: 15, rarity: 'common', chance: '35%' },
+                { label: '35 BSK', bsk: 35, rarity: 'common', chance: '25%' },
+                { label: '60 BSK', bsk: 60, rarity: 'rare', chance: '20%' },
+                { label: '120 BSK', bsk: 120, rarity: 'epic', chance: '12%' },
+                { label: '250 BSK', bsk: 250, rarity: 'legendary', chance: '6%' },
+                { label: '500 BSK', bsk: 500, rarity: 'mythic', chance: '2%' }
+            ]
+        },
+        vip: {
+            id: 'vip',
+            name: 'Royal VIP Case',
+            icon: '💼',
+            price: 250,
+            items: [
+                { label: '100 BSK', bsk: 100, rarity: 'common', chance: '30%' },
+                { label: '200 BSK', bsk: 200, rarity: 'common', chance: '25%' },
+                { label: '350 BSK', bsk: 350, rarity: 'rare', chance: '22%' },
+                { label: '600 BSK', bsk: 600, rarity: 'epic', chance: '13%' },
+                { label: '1 200 BSK', bsk: 1200, rarity: 'legendary', chance: '7%' },
+                { label: '2 500 BSK', bsk: 2500, rarity: 'mythic', chance: '3%' }
+            ]
+        },
+        jackpot: {
+            id: 'jackpot',
+            name: 'Boss Jackpot',
+            icon: '👑',
+            price: 1000,
+            items: [
+                { label: '400 BSK', bsk: 400, rarity: 'common', chance: '28%' },
+                { label: '800 BSK', bsk: 800, rarity: 'common', chance: '25%' },
+                { label: '1 500 BSK', bsk: 1500, rarity: 'rare', chance: '22%' },
+                { label: '3 000 BSK', bsk: 3000, rarity: 'epic', chance: '14%' },
+                { label: '6 000 BSK', bsk: 6000, rarity: 'legendary', chance: '8%' },
+                { label: '15 000 BSK', bsk: 15000, rarity: 'mythic', chance: '3%' }
+            ]
+        }
+    };
+
+    let selectedCaseId = 'starter';
+    let caseSpinning = false;
+
+    function getRarityBadge(rarity) {
+        const map = {
+            common: 'COMMON',
+            rare: 'RARE',
+            epic: 'EPIC',
+            legendary: 'LEGENDARY',
+            mythic: 'MYTHIC'
+        };
+        return map[rarity] || 'DROP';
+    }
+
+    function renderCaseReelStrip(pool, highlightIdx = null) {
+        const track = document.getElementById('case-spinner-track');
+        if (!track) return;
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(0px)';
+
+        const totalSlots = 36;
+        const winSlot = 28;
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < totalSlots; i++) {
+            const item = (i === winSlot && highlightIdx !== null && pool[highlightIdx])
+                ? pool[highlightIdx]
+                : pool[Math.floor(Math.random() * pool.length)];
+            const card = document.createElement('div');
+            card.className = `case-reel-card rar-${item.rarity}`;
+            card.innerHTML = `
+                <div class="case-reel-rar">${getRarityBadge(item.rarity)}</div>
+                <div class="case-reel-val">${escapeHtml(item.label)}</div>
+            `;
+            frag.appendChild(card);
+        }
+        track.replaceChildren(frag);
+        return winSlot;
+    }
+
+    function renderCaseDropsPool(cfg) {
+        const poolEl = document.getElementById('case-drops-pool');
+        if (!poolEl) return;
+        poolEl.innerHTML = cfg.items.map(it => `
+            <div class="case-drop-chip rar-${it.rarity}">
+                <span>${escapeHtml(it.label)}</span>
+                <span style="color:var(--text-muted);font-size:0.7rem;">${escapeHtml(it.chance)}</span>
+            </div>
+        `).join('');
+    }
+
+    function selectCaseType(id) {
+        if (caseSpinning) return;
+        if (!CASES_CATALOG[id]) return;
+        selectedCaseId = id;
+        const cfg = CASES_CATALOG[id];
+        playTone(500, 0.03, 'sine', 0.05);
+
+        ['starter', 'vip', 'jackpot'].forEach(k => {
+            const el = document.getElementById('case-card-' + k);
+            if (el) el.classList.toggle('active', k === id);
+        });
+
+        const titleEl = document.getElementById('case-active-title');
+        const subEl = document.getElementById('case-active-sub');
+        const btnEl = document.getElementById('case-open-btn');
+        if (titleEl) titleEl.textContent = `${cfg.icon} ${cfg.name}`;
+        if (subEl) subEl.textContent = `Стоимость открытия: ${cfg.price} BSK • Честный серверный RNG`;
+        if (btnEl) btnEl.textContent = `🎁 Открыть за ${cfg.price} BSK`;
+
+        renderCaseDropsPool(cfg);
+        renderCaseReelStrip(cfg.items, null);
+    }
+
+    async function openSelectedCase() {
+        if (caseSpinning) return;
+        const cfg = CASES_CATALOG[selectedCaseId];
+        if (!cfg) return;
+        if (state.balance < cfg.price) {
+            document.getElementById('case-result-banner').textContent = `Недостаточно BSK (нужно ${cfg.price} BSK)`;
+            return;
+        }
+
+        caseSpinning = true;
+        const openBtn = document.getElementById('case-open-btn');
+        if (openBtn) openBtn.disabled = true;
+        document.getElementById('case-result-banner').textContent = `Открываем ${cfg.name}...`;
+        playTone(460, 0.04, 'triangle', 0.07);
+
+        try {
+            const resp = await apiPost('/api/games/cases/open', {
+                playerId: getCurrentPlayerIdentity(),
+                caseId: cfg.id
+            });
+
+            const wonIdx = Math.max(0, Math.min(cfg.items.length - 1, Number(resp.wonIndex) || 0));
+            const winSlot = renderCaseReelStrip(cfg.items, wonIdx);
+            const winWindow = document.getElementById('case-spinner-window');
+            const track = document.getElementById('case-spinner-track');
+            const firstCard = track ? track.querySelector('.case-reel-card') : null;
+
+            const cardW = firstCard ? (firstCard.getBoundingClientRect().width + 10) : 142;
+            const winW = winWindow ? winWindow.getBoundingClientRect().width : 600;
+            const targetOffset = Math.max(0, (winSlot * cardW) + (cardW / 2) - (winW / 2) - 12);
+
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    if (track) {
+                        track.style.transition = 'transform 2.1s cubic-bezier(0.12, 0.85, 0.22, 1)';
+                        track.style.transform = `translateX(-${targetOffset}px)`;
+                    }
+                });
+            });
+
+            await new Promise(r => setTimeout(r, 2150));
+
+            const payout = Number(resp.payout) || cfg.items[wonIdx].bsk;
+            const delta = payout - cfg.price;
+            const label = resp.wonItem?.label || `${payout} BSK`;
+
+            document.getElementById('case-result-banner').textContent =
+                `Выпало ${label} в ${cfg.name}! Итог: ${delta >= 0 ? '+' + delta : delta} BSK`;
+            recordBetHistory(cfg.name, cfg.price, `${(payout / cfg.price).toFixed(2)}x`, delta);
+            if (payout >= cfg.price) playWinSound();
+            else playLoseSound();
+        } catch (err) {
+            document.getElementById('case-result-banner').textContent = err.message || 'Ошибка открытия кейса';
+        } finally {
+            caseSpinning = false;
+            if (openBtn) openBtn.disabled = false;
+        }
+    }
 
     function renderRealLeaderboardFromServer(rows) {
         lastLeaderboardCache = Array.isArray(rows) ? rows : [];
