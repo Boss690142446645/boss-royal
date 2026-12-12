@@ -204,6 +204,8 @@ def _load_state_unlocked() -> dict:
         LEGACY_STATE_FILE,
         BASE_DIR / "bossroyal_persistent_data" / "bossroyal_server_state.json",
         BASE_DIR.parent / "bossroyal_persistent_data" / "bossroyal_server_state.json",
+        Path("/var/data/bossroyal/bossroyal_server_state.json"),
+        Path("/var/data/bossroyal_persistent_data/bossroyal_server_state.json"),
     ]
     if not STATE_FILE.exists():
         for leg in legacy_candidates:
@@ -226,6 +228,15 @@ def _load_state_unlocked() -> dict:
         if STATE_FILE.exists():
             cur_obj = json.loads(STATE_FILE.read_text(encoding="utf-8"))
             if isinstance(cur_obj, dict) and not (cur_obj.get("users") or cur_obj.get("players") or cur_obj.get("orders")):
+                for leg in legacy_candidates:
+                    if leg != STATE_FILE and leg.exists():
+                        try:
+                            l_obj = json.loads(leg.read_text(encoding="utf-8"))
+                            if isinstance(l_obj, dict) and (l_obj.get("users") or l_obj.get("players") or l_obj.get("orders")):
+                                STATE_FILE.write_text(leg.read_text(encoding="utf-8"), encoding="utf-8")
+                                break
+                        except Exception:
+                            continue
                 bdir = DATA_DIR / "backups"
                 if bdir.exists():
                     snaps = sorted(bdir.glob("state_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)

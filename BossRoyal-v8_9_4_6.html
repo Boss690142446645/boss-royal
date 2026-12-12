@@ -4138,19 +4138,20 @@
                 }
             }
             let _didStateUpdate = false;
-            if (typeof data.balance === 'number') {
+            const _canApplyServerStats = Boolean(data.authenticated) || !currentUserEmail;
+            if (_canApplyServerStats && typeof data.balance === 'number') {
                 state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
                 _didStateUpdate = true;
             }
-            if (typeof data.rounds === 'number') {
+            if (_canApplyServerStats && typeof data.rounds === 'number') {
                 state.rounds = Math.max(0, Math.floor(data.rounds));
                 _didStateUpdate = true;
             }
-            if (typeof data.wins === 'number') {
+            if (_canApplyServerStats && typeof data.wins === 'number') {
                 state.wins = Math.max(0, Math.floor(data.wins));
                 _didStateUpdate = true;
             }
-            if (typeof data.totalDepositedBsk === 'number') {
+            if (_canApplyServerStats && typeof data.totalDepositedBsk === 'number') {
                 state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
                 _didStateUpdate = true;
             }
