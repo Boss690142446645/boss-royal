@@ -4210,6 +4210,15 @@
                     renderOrdersHistory();
                 }
             }
+            if (data.authenticated && Array.isArray(data.betHistory) && currentUserEmail) {
+                try {
+                    const mergedBh = data.betHistory.slice(0, 50);
+                    localStorage.setItem(getBetHistoryKey(), JSON.stringify(mergedBh));
+                    if (document.getElementById('bet-history-modal')?.classList.contains('open')) {
+                        renderBetHistoryModal();
+                    }
+                } catch {}
+            }
             if (Array.isArray(data.orders)) {
                 const map = getPendingOrders();
                 for (const o of data.orders) {
@@ -4615,14 +4624,18 @@
             const now = new Date();
             const hh = String(now.getHours()).padStart(2, '0');
             const mm = String(now.getMinutes()).padStart(2, '0');
-            list.unshift({
+            const entry = {
                 game: gameName,
                 stake: Math.floor(Number(stake) || 0),
                 mult: multStr || '-',
                 delta: Math.floor(Number(delta) || 0),
                 time: `${hh}:${mm}`
-            });
+            };
+            list.unshift(entry);
             localStorage.setItem(getBetHistoryKey(), JSON.stringify(list.slice(0, 50)));
+            if (currentUserEmail && getSessionToken()) {
+                apiPost('/api/history/bet', entry).catch(() => {});
+            }
         } catch {}
     }
 
@@ -5004,7 +5017,7 @@
 
             const [resp] = await Promise.all([
                 reqPromise,
-                new Promise(r => setTimeout(r, 420))
+                new Promise(r => setTimeout(r, 160))
             ]);
 
             clearInterval(spinInterval);
@@ -5535,7 +5548,7 @@
                     if (reelIcons[i]) reelIcons[i].textContent = pick.icon;
                     if (reelLabels[i]) reelLabels[i].textContent = pick.label;
                 }
-            }, 65);
+            }, 38);
 
             const [resp] = await Promise.all([
                 reqPromise,

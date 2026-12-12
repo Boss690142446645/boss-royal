@@ -1267,6 +1267,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "totalDepositedBsk": pl["totalDepositedBsk"],
                     "rounds": pl["rounds"],
                     "wins": pl["wins"],
+                    "betHistory": (u.get("betHistory") or [])[:50],
                 }
             else:
                 u = users.get(email)
@@ -1347,6 +1348,32 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "rounds": pl["rounds"],
                     "wins": pl["wins"],
                 }
+
+        if path == "/api/history/bet":
+            if not session_user:
+                return 401, {"ok": False, "error": "Требуется авторизация."}
+            item = {
+                "game": str(body.get("game") or "Игра")[:40],
+                "stake": max(0, min(MAX_BALANCE, int(body.get("stake") or 0))),
+                "mult": str(body.get("mult") or "-")[:20],
+                "delta": max(-MAX_BALANCE, min(MAX_BALANCE, int(body.get("delta") or 0))),
+                "time": str(body.get("time") or "")[:12],
+            }
+            hist = session_user.setdefault("betHistory", [])
+            if not isinstance(hist, list):
+                hist = []
+                session_user["betHistory"] = hist
+            hist.insert(0, item)
+            del hist[50:]
+            save_state(st)
+            return 200, {"ok": True, "betHistory": hist[:50]}
+
+        if path == "/api/history/clear":
+            if not session_user:
+                return 401, {"ok": False, "error": "Требуется авторизация."}
+            session_user["betHistory"] = []
+            save_state(st)
+            return 200, {"ok": True, "betHistory": []}
 
         pl = get_or_create_player(st, player_id)
         if session_user:
