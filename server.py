@@ -43,6 +43,7 @@ DATA_DIR = _resolve_data_dir()
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
 LEGACY_STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
 HTML_CANDIDATES = [
+    BASE_DIR / "BossRoyal-v8_9_4_6.html",
     BASE_DIR / "BossRoyal-v8_9_4_5.html",
     BASE_DIR / "BossRoyal-v8_9_4_4.html",
     BASE_DIR / "BossRoyal-v8_9_4_3.html",
@@ -57,7 +58,21 @@ HTML_CANDIDATES = [
     BASE_DIR / "BossRoyal-v8_4_3.html",
     BASE_DIR / "BossRoyal-v8_4.html",
 ]
-HTML_FILE = next((p for p in HTML_CANDIDATES if p.exists()), HTML_CANDIDATES[0])
+def _resolve_html_file() -> Path:
+    for p in HTML_CANDIDATES:
+        if p.exists():
+            return p
+    dynamic_htmls = sorted(
+        [p for p in BASE_DIR.glob("BossRoyal*.html") if p.is_file()],
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if dynamic_htmls:
+        return dynamic_htmls[0]
+    return HTML_CANDIDATES[0]
+
+
+HTML_FILE = _resolve_html_file()
 FALLBACK_HTML_FILE = BASE_DIR / "BossRoyal-v8_4.html"
 FAVICON_FILE = BASE_DIR / "favicon.png"
 
@@ -2066,6 +2081,7 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             "/BossRoyal-v8_9_4_3.html",
             "/BossRoyal-v8_9_4_4.html",
             "/BossRoyal-v8_9_4_5.html",
+            "/BossRoyal-v8_9_4_6.html",
             "/BossRoyal-v8_4_3_4_2_2.html",
         ):
             if not HTML_FILE.exists():
