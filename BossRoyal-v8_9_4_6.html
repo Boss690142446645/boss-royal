@@ -4188,7 +4188,23 @@
                 saveUserState();
                 syncUI();
             }
-            window._brUserOrders = data.orders;
+            if (Array.isArray(data.orders)) {
+                window._brUserOrders = data.orders;
+                try {
+                    const curOrders = getPendingOrders();
+                    let changedOrd = false;
+                    data.orders.forEach(o => {
+                        if (o && o.reqId && curOrders[o.reqId]) {
+                            curOrders[o.reqId] = { ...curOrders[o.reqId], ...o };
+                            changedOrd = true;
+                        }
+                    });
+                    if (changedOrd) savePendingOrders(curOrders);
+                } catch {}
+                if (document.getElementById('orders-modal')?.classList.contains('open')) {
+                    renderOrdersHistory();
+                }
+            }
             if (Array.isArray(data.orders)) {
                 const map = getPendingOrders();
                 for (const o of data.orders) {
@@ -5900,8 +5916,24 @@
         const box = document.getElementById('my-orders-list');
         if (!box) return;
         const ordersMap = getPendingOrders();
-        const list = Object.values(ordersMap)
-            .filter(o => o && o.reqId && (!o.targetEmail || !currentUserEmail || o.targetEmail === currentUserEmail))
+        const mergedMap = { ...ordersMap };
+        if (Array.isArray(window._brUserOrders)) {
+            window._brUserOrders.forEach(o => {
+                if (o && o.reqId) {
+                    mergedMap[o.reqId] = { ...(mergedMap[o.reqId] || {}), ...o };
+                }
+            });
+        }
+        const activeEmail = String(currentUserEmail || '').trim().toLowerCase();
+        const list = Object.values(mergedMap)
+            .filter(o => {
+                if (!o || !o.reqId) return false;
+                const oEmail = String(o.targetEmail || '').trim().toLowerCase();
+                if (activeEmail) {
+                    return oEmail === activeEmail;
+                }
+                return !oEmail;
+            })
             .sort((a, b) => String(b.reqId).localeCompare(String(a.reqId)));
 
         if (!list.length) {
