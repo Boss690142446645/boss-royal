@@ -1089,6 +1089,13 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
         if session_user and (not player_id or player_id.startswith("Guest_")):
             player_id = f"{session_user['nick']} ({session_user['email']})"
 
+        if path == "/api/auth/logout":
+            tok_to_del = req_token or str(body.get("token") or "").strip()
+            if tok_to_del and isinstance(st.get("tokens"), dict) and tok_to_del in st["tokens"]:
+                st["tokens"].pop(tok_to_del, None)
+                save_state(st)
+            return 200, {"ok": True}
+
         if path == "/api/auth/restore":
             email = str(body.get("email") or "").strip().lower()
             nick = str(body.get("nick") or "").strip()[:24]
@@ -1097,17 +1104,24 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             users = st.setdefault("users", {})
             u = users.get(email)
             if not u:
+                matched_pl = None
+                for cand_pl in st.get("players", {}).values():
+                    if isinstance(cand_pl, dict) and str(cand_pl.get("email") or "").strip().lower() == email:
+                        matched_pl = cand_pl
+                        break
+                if matched_pl is None:
+                    return 404, {"ok": False, "error": "Аккаунт не найден на сервере. Войдите по паролю."}
                 salt = secrets.token_hex(16)
                 u = {
                     "email": email,
-                    "nick": nick,
+                    "nick": str(matched_pl.get("nick") or nick).strip()[:24] or nick,
                     "salt": salt,
                     "passwordHash": _hash_password(secrets.token_urlsafe(24), salt),
-                    "balance": min(MAX_BALANCE, max(0, int(body.get("balance") or 0))),
-                    "welcomeClaimed": bool(body.get("welcomeClaimed", False)),
-                    "totalDepositedBsk": max(0, int(body.get("totalDepositedBsk") or 0)),
-                    "rounds": max(0, int(body.get("rounds") or 0)),
-                    "wins": max(0, int(body.get("wins") or 0)),
+                    "balance": min(MAX_BALANCE, max(0, int(matched_pl.get("balance", 0)))),
+                    "welcomeClaimed": bool(matched_pl.get("welcomeClaimed", False)),
+                    "totalDepositedBsk": max(0, int(matched_pl.get("totalDepositedBsk", 0))),
+                    "rounds": max(0, int(matched_pl.get("rounds", 0))),
+                    "wins": max(0, int(matched_pl.get("wins", 0))),
                     "createdAt": int(_now()),
                 }
                 users[email] = u
@@ -1964,10 +1978,6 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
         if path == "/api/sync":
             player_id = str((query_params.get("playerId") or ["Guest_anon"])[0]).strip()[:80]
             session_user = _resolve_session_user(st, req_token)
-            if not session_user and "(" in player_id and player_id.endswith(")"):
-                cand_email = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
-                if cand_email and cand_email in st.get("users", {}):
-                    session_user = st["users"][cand_email]
             if session_user and (not player_id or player_id.startswith("Guest_")):
                 player_id = f"{session_user['nick']} ({session_user['email']})"
 

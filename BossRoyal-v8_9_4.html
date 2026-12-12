@@ -3193,6 +3193,8 @@
             state.rounds = mergedRounds;
             state.wins = mergedWins;
 
+            _prevRenderedBalance = null;
+            _prevRenderedLevel = null;
             updateAuthUI(normalizedUser);
             syncUI();
             await syncFromBackend();
@@ -3203,10 +3205,16 @@
     }
 
     function logoutUser() {
+        const prevTok = getSessionToken();
+        if (prevTok) {
+            apiPost('/api/auth/logout', { token: prevTok }).catch(() => {});
+        }
         currentUserEmail = null;
         localStorage.removeItem('br_current_user');
         setSessionToken('');
         setSavedSessionProfile(null);
+        _prevRenderedBalance = null;
+        _prevRenderedLevel = null;
         state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, rounds: 0, wins: 0 };
         loadUserState();
         syncUI();
@@ -3819,7 +3827,7 @@
             const playerId = getCurrentPlayerIdentity();
             const base = String(BACKEND_URL || '').replace(/\/+$/, '');
             const tok = getSessionToken();
-            const res = await fetch(`${base}/api/sync?playerId=${encodeURIComponent(playerId)}&token=${encodeURIComponent(tok)}`, {
+            const res = await fetch(`${base}/api/sync?playerId=${encodeURIComponent(playerId)}`, {
                 cache: 'no-store',
                 headers: tok ? { 'X-Session-Token': tok } : {}
             });
@@ -3882,7 +3890,10 @@
                             rounds: Math.max(0, Math.floor(Number((localU && localU.rounds) ?? state.rounds) || 0)),
                             wins: Math.max(0, Math.floor(Number((localU && localU.wins) ?? state.wins) || 0))
                         }).then(r => {
-                            if (r && r.token) setSessionToken(r.token);
+                            if (r && r.token) {
+                                setSessionToken(r.token);
+                                syncFromBackend();
+                            }
                         }).catch(() => {}).finally(() => {
                             window._brRestoringSession = false;
                         });
