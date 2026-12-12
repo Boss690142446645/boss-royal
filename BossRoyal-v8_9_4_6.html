@@ -2851,6 +2851,10 @@
                     <p>Игры / Победы / Винрейт: <strong id="prof-games">0</strong> / <strong id="prof-wins">0</strong> (<strong id="prof-winrate">0%</strong>)</p>
                     <p>Приветственный бонус: <strong id="prof-welcome-status">Не получен</strong></p>
                 </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <button type="button" class="btn btn-dark" style="flex:1;min-width:140px;" onclick="closeModal('auth-modal'); openModal('orders-modal');">📄 Мои заявки (<span id="prof-orders-cnt">0</span>)</button>
+                    <button type="button" class="btn btn-dark" style="flex:1;min-width:140px;" onclick="closeModal('auth-modal'); openModal('bet-history-modal');">🎲 История ставок</button>
+                </div>
                 <button type="button" class="btn btn-dark" style="width: 100%;" onclick="logoutUser()">Выйти из аккаунта</button>
             </div>
         </div>
@@ -3447,6 +3451,11 @@
             if (profWelcomeEl) {
                 profWelcomeEl.textContent = isWelcomeClaimedLocal() ? '✔ Получен' : 'Доступен (+50 BSK)';
                 profWelcomeEl.style.color = isWelcomeClaimedLocal() ? 'var(--success)' : 'var(--accent)';
+            }
+            const profOrdersCntEl = document.getElementById('prof-orders-cnt');
+            if (profOrdersCntEl) {
+                const cnt = Array.isArray(window._brUserOrders) ? window._brUserOrders.length : 0;
+                profOrdersCntEl.textContent = String(cnt);
             }
         } else {
             loggedOut.style.display = 'block';
@@ -4164,6 +4173,7 @@
                 saveUserState();
                 syncUI();
             }
+            window._brUserOrders = data.orders;
             if (Array.isArray(data.orders)) {
                 const map = getPendingOrders();
                 for (const o of data.orders) {
