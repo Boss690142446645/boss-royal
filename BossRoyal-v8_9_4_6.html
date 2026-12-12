@@ -4071,16 +4071,20 @@
                     updateAuthUI({ email: currentUserEmail, nick: restoreNick });
                     if (!window._brRestoringSession) {
                         window._brRestoringSession = true;
-                        apiPost('/api/auth/restore', {
-                            email: currentUserEmail,
-                            nick: restoreNick,
-                            playerId: getCurrentPlayerIdentity(),
-                            balance: Math.max(0, Math.floor(Number((localU && localU.balance) ?? state.balance) || 0)),
-                            welcomeClaimed: Boolean((localU && localU.welcomeClaimed) || state.welcomeClaimed),
-                            totalDepositedBsk: Math.max(0, Math.floor(Number((localU && localU.totalDepositedBsk) ?? state.totalDepositedBsk) || 0)),
-                            rounds: Math.max(0, Math.floor(Number((localU && localU.rounds) ?? state.rounds) || 0)),
-                            wins: Math.max(0, Math.floor(Number((localU && localU.wins) ?? state.wins) || 0))
-                        }).then(r => {
+                        fetch(`${String(BACKEND_URL || '').replace(/\/+$/, '')}/api/auth/restore`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-Session-Token': getSessionToken() },
+                            body: JSON.stringify({
+                                email: currentUserEmail,
+                                nick: restoreNick,
+                                playerId: getCurrentPlayerIdentity(),
+                                balance: Math.max(0, Math.floor(Number((localU && localU.balance) ?? state.balance) || 0)),
+                                welcomeClaimed: Boolean((localU && localU.welcomeClaimed) || state.welcomeClaimed),
+                                totalDepositedBsk: Math.max(0, Math.floor(Number((localU && localU.totalDepositedBsk) ?? state.totalDepositedBsk) || 0)),
+                                rounds: Math.max(0, Math.floor(Number((localU && localU.rounds) ?? state.rounds) || 0)),
+                                wins: Math.max(0, Math.floor(Number((localU && localU.wins) ?? state.wins) || 0))
+                            })
+                        }).then(res => res.json().catch(() => ({}))).then(r => {
                             if (r && r.token) {
                                 setSessionToken(r.token);
                                 syncFromBackend();
@@ -4109,7 +4113,8 @@
                 _didStateUpdate = true;
             }
             if (typeof data.welcomeClaimed === 'boolean') {
-                const nextWelcome = Boolean(data.welcomeClaimed);
+                const localAlreadyClaimed = isWelcomeClaimedLocal();
+                const nextWelcome = Boolean(data.welcomeClaimed) || localAlreadyClaimed;
                 state.welcomeClaimed = nextWelcome;
                 _didStateUpdate = true;
                 try {
@@ -4119,8 +4124,6 @@
                         if (cleanEmail) {
                             localStorage.setItem('br_welcome_claimed_user_' + cleanEmail, '1');
                         }
-                    } else if (cleanEmail) {
-                        localStorage.removeItem('br_welcome_claimed_user_' + cleanEmail);
                     }
                 } catch {}
             }
