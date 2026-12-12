@@ -808,9 +808,11 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
     canonical_pid = f"{nick} ({email})"
     pl_canon = get_or_create_player(st, canonical_pid, nick=nick, email=email)
 
+    account_welcome = bool(user.get("welcomeClaimed", False))
+
     if player_id and player_id != canonical_pid and player_id in st.get("players", {}):
         old_pl = st["players"][player_id]
-        if not old_pl.get("email") or old_pl.get("email") == email:
+        if old_pl.get("email") == email:
             pl_canon["balance"] = min(
                 MAX_BALANCE,
                 max(int(pl_canon.get("balance", 0)), int(old_pl.get("balance", 0)))
@@ -821,33 +823,26 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
             )
             pl_canon["rounds"] = max(int(pl_canon.get("rounds", 0)), int(old_pl.get("rounds", 0)))
             pl_canon["wins"] = max(int(pl_canon.get("wins", 0)), int(old_pl.get("wins", 0)))
-            pl_canon["welcomeClaimed"] = bool(pl_canon.get("welcomeClaimed")) or bool(old_pl.get("welcomeClaimed"))
             old_pl["balance"] = pl_canon["balance"]
             old_pl["totalDepositedBsk"] = pl_canon["totalDepositedBsk"]
             old_pl["rounds"] = pl_canon["rounds"]
             old_pl["wins"] = pl_canon["wins"]
-            old_pl["welcomeClaimed"] = pl_canon["welcomeClaimed"]
+            old_pl["welcomeClaimed"] = account_welcome
             old_pl["email"] = email
             old_pl["nick"] = nick
 
-    merged_welcome = bool(user.get("welcomeClaimed")) or bool(pl_canon.get("welcomeClaimed"))
-    if player_id and player_id in st.get("players", {}):
-        merged_welcome = merged_welcome or bool(st["players"][player_id].get("welcomeClaimed"))
-    user["welcomeClaimed"] = merged_welcome
-    pl_canon["welcomeClaimed"] = merged_welcome
-    if player_id and player_id in st.get("players", {}):
-        st["players"][player_id]["welcomeClaimed"] = merged_welcome
+    user["welcomeClaimed"] = account_welcome
+    pl_canon["welcomeClaimed"] = account_welcome
+    if player_id and player_id in st.get("players", {}) and st["players"][player_id].get("email") == email:
+        st["players"][player_id]["welcomeClaimed"] = account_welcome
+
     pl_canon["balance"] = min(MAX_BALANCE, max(0, int(user.get("balance", pl_canon.get("balance", 0)))))
     pl_canon["totalDepositedBsk"] = max(0, int(user.get("totalDepositedBsk", pl_canon.get("totalDepositedBsk", 0))))
     pl_canon["rounds"] = max(0, int(user.get("rounds", pl_canon.get("rounds", 0))))
     pl_canon["wins"] = max(0, int(user.get("wins", pl_canon.get("wins", 0))))
     user["balance"] = pl_canon["balance"]
-    user["welcomeClaimed"] = pl_canon["welcomeClaimed"]
-    user["totalDepositedBsk"] = pl_canon["totalDepositedBsk"]
-    user["rounds"] = pl_canon["rounds"]
-    user["wins"] = pl_canon["wins"]
+    user["welcomeClaimed"] = account_welcome
     return pl_canon
-
 
 def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = str(raw_nick or "Player").strip()
@@ -1168,29 +1163,11 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     if str(existing_u.get("nick") or "").strip().lower() == nick.strip().lower():
                         return 409, {"ok": False, "error": "Этот никнейм уже занят другим игроком."}
                 salt = secrets.token_hex(16)
-                guest_id = str(body.get("guestId") or player_id).strip()[:80]
-                guest_pl = st.get("players", {}).get(guest_id)
                 init_bal = 0
                 init_dep = 0
                 init_rounds = 0
                 init_wins = 0
                 init_welcome = False
-                if guest_pl and not guest_pl.get("email"):
-                    init_bal = min(MAX_BALANCE, max(0, int(guest_pl.get("balance", 0))))
-                    init_dep = max(0, int(guest_pl.get("totalDepositedBsk", 0)))
-                    init_rounds = max(0, int(guest_pl.get("rounds", 0)))
-                    init_wins = max(0, int(guest_pl.get("wins", 0)))
-                    init_welcome = bool(guest_pl.get("welcomeClaimed", False))
-                c_bal = min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0)))
-                c_dep = max(0, int(body.get("clientTotalDepositedBsk") or 0))
-                c_rounds = max(0, int(body.get("clientRounds") or 0))
-                c_wins = max(0, int(body.get("clientWins") or 0))
-                c_welcome = bool(body.get("clientWelcomeClaimed", False))
-                init_bal = max(init_bal, c_bal)
-                init_dep = 0
-                init_rounds = max(init_rounds, c_rounds)
-                init_wins = max(init_wins, c_wins)
-                init_welcome = bool(init_welcome or c_welcome)
                 users[email] = {
                     "email": email,
                     "nick": nick,
@@ -1211,7 +1188,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "token": new_tok,
                     "user": {"email": email, "nick": nick},
                     "balance": pl["balance"],
-                    "welcomeClaimed": pl["welcomeClaimed"],
+                    "welcomeClaimed": False,
                     "totalDepositedBsk": pl["totalDepositedBsk"],
                     "rounds": pl["rounds"],
                     "wins": pl["wins"],
@@ -1315,12 +1292,33 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             }
 
         if path == "/api/bonus/welcome":
-            already = bool(pl.get("welcomeClaimed")) or bool(user_obj and user_obj.get("welcomeClaimed"))
+            if user_obj:
+                already = bool(user_obj.get("welcomeClaimed", False))
+                if already:
+                    pl = _sync_player_with_user(st, player_id, user_obj)
+                    save_state(st)
+                    return 200, {
+                        "ok": True,
+                        "alreadyClaimed": True,
+                        "welcomeClaimed": True,
+                        "balance": int(pl.get("balance", 0)),
+                    }
+
+                user_obj["welcomeClaimed"] = True
+                user_obj["balance"] = min(MAX_BALANCE, int(user_obj.get("balance", 0)) + 50)
+                pl = _sync_player_with_user(st, player_id, user_obj)
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "alreadyClaimed": False,
+                    "welcomeClaimed": True,
+                    "bonus": 50,
+                    "balance": int(pl.get("balance", 0)),
+                }
+
+            already = bool(pl.get("welcomeClaimed", False))
             if already:
                 pl["welcomeClaimed"] = True
-                if user_obj:
-                    user_obj["welcomeClaimed"] = True
-                    pl = _sync_player_with_user(st, player_id, user_obj)
                 save_state(st)
                 return 200, {
                     "ok": True,
@@ -1331,19 +1329,14 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
 
             pl["welcomeClaimed"] = True
             pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + 50)
-            if user_obj:
-                user_obj["welcomeClaimed"] = True
-                user_obj["balance"] = pl["balance"]
-                pl = _sync_player_with_user(st, player_id, user_obj)
             save_state(st)
             return 200, {
                 "ok": True,
                 "alreadyClaimed": False,
                 "welcomeClaimed": True,
                 "bonus": 50,
-                "balance": pl["balance"],
+                "balance": int(pl.get("balance", 0)),
             }
-
         if path == "/api/orders/deposit":
             last_ts = _last_order_ts.get(player_id, 0.0)
             if _now() - last_ts < ORDER_COOLDOWN_SECONDS:

@@ -2982,36 +2982,37 @@
     }
 
     function loadUserState() {
-    try {
-        if (localStorage.getItem('br_lvl_reset_v1') !== '1') {
-            localStorage.setItem('br_lvl_reset_v1', '1');
-            const rawUsers = JSON.parse(localStorage.getItem('br_users_db') || '{}');
-            if (rawUsers && typeof rawUsers === 'object') {
-                Object.keys(rawUsers).forEach(k => {
-                    if (rawUsers[k] && typeof rawUsers[k] === 'object') {
-                        rawUsers[k].totalDepositedBsk = 0;
-                    }
-                });
-                localStorage.setItem('br_users_db', JSON.stringify(rawUsers));
+        try {
+            if (localStorage.getItem('br_lvl_reset_v1') !== '1') {
+                localStorage.setItem('br_lvl_reset_v1', '1');
+                const rawUsers = JSON.parse(localStorage.getItem('br_users_db') || '{}');
+                if (rawUsers && typeof rawUsers === 'object') {
+                    Object.keys(rawUsers).forEach(k => {
+                        if (rawUsers[k] && typeof rawUsers[k] === 'object') {
+                            rawUsers[k].totalDepositedBsk = 0;
+                        }
+                    });
+                    localStorage.setItem('br_users_db', JSON.stringify(rawUsers));
+                }
+                const rawGuest = JSON.parse(localStorage.getItem('br_guest_state') || 'null');
+                if (rawGuest && rawGuest.data) {
+                    rawGuest.data.totalDepositedBsk = 0;
+                    rawGuest.sig = signData(rawGuest.data);
+                    localStorage.setItem('br_guest_state', JSON.stringify(rawGuest));
+                }
             }
-            const rawGuest = JSON.parse(localStorage.getItem('br_guest_state') || 'null');
-            if (rawGuest && rawGuest.data) {
-                rawGuest.data.totalDepositedBsk = 0;
-                rawGuest.sig = signData(rawGuest.data);
-                localStorage.setItem('br_guest_state', JSON.stringify(rawGuest));
-            }
-        }
-    } catch {}
+        } catch {}
 
         const savedTok = getSessionToken();
         if (currentUserEmail) {
+            const cleanEmail = String(currentUserEmail).trim().toLowerCase();
+            currentUserEmail = cleanEmail;
             const users = getUsersMap();
-            const u = users[currentUserEmail];
+            const u = users[cleanEmail];
             const cachedProfile = getSavedSessionProfile();
             if (u) {
                 const uClaimed = Boolean(u.welcomeClaimed)
-                    || (localStorage.getItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase()) === '1')
-                    || (localStorage.getItem(getWelcomeScopeKey()) === '1');
+                    || (localStorage.getItem('br_welcome_claimed_user_' + cleanEmail) === '1');
                 state = {
                     balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(u.balance) || 0)),
                     welcomeClaimed: uClaimed,
@@ -3020,17 +3021,17 @@
                     wins: Number(u.wins) || 0
                 };
                 updateAuthUI({
-                    email: currentUserEmail,
-                    nick: (cachedProfile && cachedProfile.email === currentUserEmail && cachedProfile.nick) || u.nick || currentUserEmail.split('@')[0]
+                    email: cleanEmail,
+                    nick: (cachedProfile && cachedProfile.email === cleanEmail && cachedProfile.nick) || u.nick || cleanEmail.split('@')[0]
                 });
                 return;
             }
-            if (cachedProfile && cachedProfile.email === currentUserEmail) {
+            if (cachedProfile && cachedProfile.email === cleanEmail) {
                 updateAuthUI(cachedProfile);
                 return;
             }
             if (savedTok) {
-                updateAuthUI({ email: currentUserEmail, nick: currentUserEmail.split('@')[0] });
+                updateAuthUI({ email: cleanEmail, nick: cleanEmail.split('@')[0] });
                 return;
             }
             currentUserEmail = null;
@@ -3038,16 +3039,30 @@
         } else if (savedTok) {
             const cachedProfile = getSavedSessionProfile();
             if (cachedProfile && cachedProfile.email) {
-                currentUserEmail = cachedProfile.email;
-                localStorage.setItem('br_current_user', cachedProfile.email);
+                currentUserEmail = String(cachedProfile.email).trim().toLowerCase();
+                localStorage.setItem('br_current_user', currentUserEmail);
                 updateAuthUI(cachedProfile);
                 return;
             }
         }
+
+        state = {
+            balance: 0,
+            welcomeClaimed: false,
+            totalDepositedBsk: 0,
+            rounds: 0,
+            wins: 0
+        };
         try {
             const raw = JSON.parse(localStorage.getItem('br_guest_state') || 'null');
-            if (raw && raw.sig === signData(raw.data)) {
-                state = raw.data;
+            if (raw && raw.sig === signData(raw.data) && raw.data && typeof raw.data === 'object') {
+                state = {
+                    balance: Math.max(0, Math.min(MAX_CLIENT_BALANCE, Number(raw.data.balance) || 0)),
+                    welcomeClaimed: Boolean(raw.data.welcomeClaimed),
+                    totalDepositedBsk: Number(raw.data.totalDepositedBsk) || 0,
+                    rounds: Number(raw.data.rounds) || 0,
+                    wins: Number(raw.data.wins) || 0
+                };
             }
         } catch {}
         try {
@@ -3057,7 +3072,6 @@
         } catch {}
         updateAuthUI(null);
     }
-
     function saveUserState() {
         state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(Number(state.balance) || 0)));
         if (currentUserEmail) {
@@ -3109,14 +3123,15 @@
         }
 
         try {
-            const primaryEndpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-            const altEndpoint = authMode === 'register' ? '/api/register' : '/api/login';
+            const isRegister = authMode === 'register';
+            const primaryEndpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
+            const altEndpoint = isRegister ? '/api/register' : '/api/login';
             const resolvedNick = nick || email.split('@')[0];
             const guestPid = localStorage.getItem('br_guest_uid') || '';
             const localUsersMap = getUsersMap();
-            const savedLocalU = localUsersMap[email] || null;
+            const savedLocalU = isRegister ? null : (localUsersMap[email] || null);
             const cachedProf = getSavedSessionProfile();
-            const knownNick = (savedLocalU && savedLocalU.nick) || (cachedProf && cachedProf.email === email && cachedProf.nick) || '';
+            const knownNick = (!isRegister && ((savedLocalU && savedLocalU.nick) || (cachedProf && cachedProf.email === email && cachedProf.nick))) || '';
             const payload = {
                 email,
                 username: email,
@@ -3124,13 +3139,13 @@
                 nick: resolvedNick,
                 playerId: getCurrentPlayerIdentity(),
                 guestId: guestPid,
-                hasLocalUserRecord: Boolean(savedLocalU || (cachedProf && cachedProf.email === email)),
+                hasLocalUserRecord: Boolean(!isRegister && (savedLocalU || (cachedProf && cachedProf.email === email))),
                 clientSavedNick: knownNick,
-                clientBalance: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.balance) ?? state.balance) || 0)),
-                clientWelcomeClaimed: Boolean((savedLocalU && savedLocalU.welcomeClaimed) || state.welcomeClaimed),
-                clientRounds: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.rounds) ?? state.rounds) || 0)),
-                clientWins: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.wins) ?? state.wins) || 0)),
-                clientTotalDepositedBsk: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.totalDepositedBsk) ?? state.totalDepositedBsk) || 0))
+                clientBalance: isRegister ? 0 : Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.balance) ?? state.balance) || 0)),
+                clientWelcomeClaimed: isRegister ? false : Boolean((savedLocalU && savedLocalU.welcomeClaimed) || state.welcomeClaimed),
+                clientRounds: isRegister ? 0 : Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.rounds) ?? state.rounds) || 0)),
+                clientWins: isRegister ? 0 : Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.wins) ?? state.wins) || 0)),
+                clientTotalDepositedBsk: 0
             };
 
             let resp = null;
@@ -3158,22 +3173,22 @@
             const users = getUsersMap();
             const mergedBalance = typeof resp.balance === 'number'
                 ? resp.balance
-                : (resp.user && typeof resp.user.balance === 'number' ? resp.user.balance : state.balance);
+                : (resp.user && typeof resp.user.balance === 'number' ? resp.user.balance : (isRegister ? 0 : state.balance));
             const mergedWelcome = typeof resp.welcomeClaimed === 'boolean'
                 ? resp.welcomeClaimed
-                : Boolean(state.welcomeClaimed || (users[email] && users[email].welcomeClaimed));
+                : (isRegister ? false : Boolean(users[email] && users[email].welcomeClaimed));
             const mergedDep = typeof resp.totalDepositedBsk === 'number'
                 ? Math.max(0, Math.floor(resp.totalDepositedBsk))
                 : 0;
             const mergedRounds = typeof resp.rounds === 'number'
-                ? Math.max(resp.rounds, Number(state.rounds) || 0)
-                : Number(state.rounds) || 0;
+                ? Math.max(0, Math.floor(resp.rounds))
+                : (isRegister ? 0 : (Number(state.rounds) || 0));
             const mergedWins = typeof resp.wins === 'number'
-                ? Math.max(resp.wins, Number(state.wins) || 0)
-                : Number(state.wins) || 0;
+                ? Math.max(0, Math.floor(resp.wins))
+                : (isRegister ? 0 : (Number(state.wins) || 0));
 
             users[email] = {
-                ...(users[email] || {}),
+                ...(isRegister ? {} : (users[email] || {})),
                 email,
                 nick: normalizedUser.nick,
                 balance: mergedBalance,
@@ -3186,9 +3201,13 @@
 
             state.balance = mergedBalance;
             state.welcomeClaimed = mergedWelcome;
-            if (mergedWelcome) {
-                try { localStorage.setItem('br_welcome_claimed_user_' + email, '1'); } catch {}
-            }
+            try {
+                if (mergedWelcome) {
+                    localStorage.setItem('br_welcome_claimed_user_' + email, '1');
+                } else {
+                    localStorage.removeItem('br_welcome_claimed_user_' + email);
+                }
+            } catch {}
             state.totalDepositedBsk = mergedDep;
             state.rounds = mergedRounds;
             state.wins = mergedWins;
@@ -3220,7 +3239,6 @@
         syncUI();
         closeModal('auth-modal');
     }
-
     function updateAuthUI(userObj) {
         const loggedOut = document.getElementById('auth-logged-out-view');
         const loggedIn = document.getElementById('auth-logged-in-view');
@@ -3906,7 +3924,7 @@
                 if (typeof data.wins === 'number') state.wins = Math.max(0, Math.floor(data.wins));
                 if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
                 if (typeof data.welcomeClaimed === 'boolean') {
-                    const nextWelcome = Boolean(data.welcomeClaimed) || isWelcomeClaimedLocal();
+                    const nextWelcome = Boolean(data.welcomeClaimed);
                     state.welcomeClaimed = nextWelcome;
                     try {
                         if (nextWelcome) {
@@ -3914,6 +3932,8 @@
                             if (currentUserEmail) {
                                 localStorage.setItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase(), '1');
                             }
+                        } else if (currentUserEmail) {
+                            localStorage.removeItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase());
                         }
                     } catch {}
                 }
