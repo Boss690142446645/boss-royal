@@ -16,12 +16,36 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_PERSIST_DIR = BASE_DIR.parent / "bossroyal_persistent_data"
-DATA_DIR = Path(os.environ.get("BR_DATA_DIR") or DEFAULT_PERSIST_DIR)
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _resolve_data_dir() -> Path:
+    env_dir = os.environ.get("BR_DATA_DIR", "").strip()
+    if env_dir:
+        p = Path(env_dir)
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    for mount in (Path("/var/data"), Path("/data"), Path("/persistent")):
+        if mount.exists() and mount.is_dir() and os.access(mount, os.W_OK):
+            p = mount / "bossroyal_persistent_data"
+            p.mkdir(parents=True, exist_ok=True)
+            return p
+    p = BASE_DIR.parent / "bossroyal_persistent_data"
+    try:
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    except Exception:
+        fallback = BASE_DIR / "bossroyal_persistent_data"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+DATA_DIR = _resolve_data_dir()
 STATE_FILE = DATA_DIR / "bossroyal_server_state.json"
 LEGACY_STATE_FILE = BASE_DIR / "bossroyal_server_state.json"
 HTML_CANDIDATES = [
+    BASE_DIR / "BossRoyal-v8_9_4_5.html",
+    BASE_DIR / "BossRoyal-v8_9_4_4.html",
+    BASE_DIR / "BossRoyal-v8_9_4_3.html",
     BASE_DIR / "BossRoyal-v8_9_4.html",
     BASE_DIR / "BossRoyal-v8_9_4_2.html",
     BASE_DIR / "BossRoyal-v8_9_3_2.html",
@@ -161,15 +185,23 @@ def load_state() -> dict:
 
 
 def _load_state_unlocked() -> dict:
-    if not STATE_FILE.exists() and LEGACY_STATE_FILE.exists():
-        try:
-            legacy_raw = json.loads(LEGACY_STATE_FILE.read_text(encoding="utf-8"))
-            if isinstance(legacy_raw, dict) and (
-                legacy_raw.get("users") or legacy_raw.get("players") or legacy_raw.get("orders")
-            ):
-                STATE_FILE.write_text(LEGACY_STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
-        except Exception:
-            pass
+    legacy_candidates = [
+        LEGACY_STATE_FILE,
+        BASE_DIR / "bossroyal_persistent_data" / "bossroyal_server_state.json",
+        BASE_DIR.parent / "bossroyal_persistent_data" / "bossroyal_server_state.json",
+    ]
+    if not STATE_FILE.exists():
+        for leg in legacy_candidates:
+            if leg != STATE_FILE and leg.exists():
+                try:
+                    legacy_raw = json.loads(leg.read_text(encoding="utf-8"))
+                    if isinstance(legacy_raw, dict) and (
+                        legacy_raw.get("users") or legacy_raw.get("players") or legacy_raw.get("orders")
+                    ):
+                        STATE_FILE.write_text(leg.read_text(encoding="utf-8"), encoding="utf-8")
+                        break
+                except Exception:
+                    pass
     if not STATE_FILE.exists():
         st = _default_state()
         save_state(st)
@@ -1057,6 +1089,42 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
         if session_user and (not player_id or player_id.startswith("Guest_")):
             player_id = f"{session_user['nick']} ({session_user['email']})"
 
+        if path == "/api/auth/restore":
+            email = str(body.get("email") or "").strip().lower()
+            nick = str(body.get("nick") or "").strip()[:24]
+            if not email or "@" not in email or len(nick) < 2:
+                return 400, {"ok": False, "error": "Некорректные данные восстановления."}
+            users = st.setdefault("users", {})
+            u = users.get(email)
+            if not u:
+                salt = secrets.token_hex(16)
+                u = {
+                    "email": email,
+                    "nick": nick,
+                    "salt": salt,
+                    "passwordHash": _hash_password(secrets.token_urlsafe(24), salt),
+                    "balance": min(MAX_BALANCE, max(0, int(body.get("balance") or 0))),
+                    "welcomeClaimed": bool(body.get("welcomeClaimed", False)),
+                    "totalDepositedBsk": max(0, int(body.get("totalDepositedBsk") or 0)),
+                    "rounds": max(0, int(body.get("rounds") or 0)),
+                    "wins": max(0, int(body.get("wins") or 0)),
+                    "createdAt": int(_now()),
+                }
+                users[email] = u
+            pl = _sync_player_with_user(st, player_id, u)
+            new_tok = _issue_session_token(st, email)
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "token": new_tok,
+                "user": {"email": u["email"], "nick": u["nick"]},
+                "balance": pl["balance"],
+                "welcomeClaimed": pl["welcomeClaimed"],
+                "totalDepositedBsk": pl["totalDepositedBsk"],
+                "rounds": pl["rounds"],
+                "wins": pl["wins"],
+            }
+
         if path in ("/api/auth/register", "/api/auth/login", "/api/register", "/api/login"):
             ban_pre = _check_anticheat_and_ban(st, player_id, session_user, None, path, body)
             if ban_pre:
@@ -1137,6 +1205,43 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             else:
                 u = users.get(email)
                 if not u:
+                    for pl_obj in st.get("players", {}).values():
+                        if isinstance(pl_obj, dict) and str(pl_obj.get("email") or "").strip().lower() == email:
+                            salt = secrets.token_hex(16)
+                            rec_nick = str(pl_obj.get("nick") or nick or email.split("@")[0]).strip()[:24] or email.split("@")[0]
+                            u = {
+                                "email": email,
+                                "nick": rec_nick,
+                                "salt": salt,
+                                "passwordHash": _hash_password(password, salt),
+                                "balance": min(MAX_BALANCE, max(0, int(pl_obj.get("balance", 0)))),
+                                "welcomeClaimed": bool(pl_obj.get("welcomeClaimed", False)),
+                                "totalDepositedBsk": max(0, int(pl_obj.get("totalDepositedBsk", 0))),
+                                "rounds": max(0, int(pl_obj.get("rounds", 0))),
+                                "wins": max(0, int(pl_obj.get("wins", 0))),
+                                "createdAt": int(_now()),
+                            }
+                            users[email] = u
+                            break
+                if not u:
+                    backup_nick = str(body.get("clientSavedNick") or "").strip()[:24]
+                    has_local_record = bool(body.get("hasLocalUserRecord"))
+                    if has_local_record and backup_nick:
+                        salt = secrets.token_hex(16)
+                        u = {
+                            "email": email,
+                            "nick": backup_nick,
+                            "salt": salt,
+                            "passwordHash": _hash_password(password, salt),
+                            "balance": min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0))),
+                            "welcomeClaimed": bool(body.get("clientWelcomeClaimed", False)),
+                            "totalDepositedBsk": max(0, int(body.get("clientTotalDepositedBsk") or 0)),
+                            "rounds": max(0, int(body.get("clientRounds") or 0)),
+                            "wins": max(0, int(body.get("clientWins") or 0)),
+                            "createdAt": int(_now()),
+                        }
+                        users[email] = u
+                if not u:
                     _record_login_failure(lock_key)
                     return 401, {"ok": False, "error": "Аккаунт не найден. Сначала зарегистрируйтесь."}
                 pw_hash = _hash_password(password, u["salt"])
@@ -1153,7 +1258,6 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 c_welcome = bool(body.get("clientWelcomeClaimed", False))
                 if c_bal > int(u.get("balance", 0)):
                     u["balance"] = c_bal
-                # Keep server-authoritative totalDepositedBsk across re-logins and page refreshes
                 if c_rounds > int(u.get("rounds", 0)):
                     u["rounds"] = c_rounds
                 if c_wins > int(u.get("wins", 0)):
@@ -1794,11 +1898,11 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 return 400, {"ok": False, "error": f"Недостаточно BSK для открытия кейса ({price} BSK)."}
 
             total_w = sum(it["weight"] for it in cfg["items"])
-            roll = random.randint(1, total_w)
-            acc = 0
+            roll = random.uniform(0, total_w)
+            acc = 0.0
             won_idx = 0
             for idx, it in enumerate(cfg["items"]):
-                acc += it["weight"]
+                acc += float(it["weight"])
                 if roll <= acc:
                     won_idx = idx
                     break
@@ -1840,7 +1944,6 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
         return 404, {"ok": False, "error": "Маршрут не найден."}
 
 
-
 def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
     try:
         if not isinstance(body, dict):
@@ -1848,6 +1951,7 @@ def handle_api_post(path: str, body: dict, headers: dict | None = None) -> tuple
         return _handle_api_post_inner(path, body, headers)
     except Exception as exc:
         return 500, {"ok": False, "error": f"Внутренняя ошибка сервера: {exc}"}
+
 
 def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -> tuple[int, dict]:
     headers = headers or {}
@@ -1956,10 +2060,13 @@ class BossRoyalHandler(SimpleHTTPRequestHandler):
             "/BossRoyal-v8_9_3.html",
             "/BossRoyal-v8_9_4.html",
             "/BossRoyal-v8_9_4_2.html",
+            "/BossRoyal-v8_9_4_3.html",
+            "/BossRoyal-v8_9_4_4.html",
+            "/BossRoyal-v8_9_4_5.html",
             "/BossRoyal-v8_4_3_4_2_2.html",
         ):
             if not HTML_FILE.exists():
-                self.send_error(404, "BossRoyal-v8_4.html not found")
+                self.send_error(404, "BossRoyal HTML not found")
                 return
             content = HTML_FILE.read_bytes()
             self.send_response(200)
@@ -2020,7 +2127,7 @@ def main() -> None:
     poller.start()
 
     server = ThreadingHTTPServer((HOST, PORT), BossRoyalHandler)
-    print(f"BOSS ROYAL server running on http://{HOST}:{PORT}")
+    print(f"BOSS ROYAL server running on http://{HOST}:{PORT} | HTML={HTML_FILE.name} | DB={STATE_FILE} | users={len(st.get('users', {}))}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

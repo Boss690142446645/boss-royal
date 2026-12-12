@@ -3113,6 +3113,10 @@
             const altEndpoint = authMode === 'register' ? '/api/register' : '/api/login';
             const resolvedNick = nick || email.split('@')[0];
             const guestPid = localStorage.getItem('br_guest_uid') || '';
+            const localUsersMap = getUsersMap();
+            const savedLocalU = localUsersMap[email] || null;
+            const cachedProf = getSavedSessionProfile();
+            const knownNick = (savedLocalU && savedLocalU.nick) || (cachedProf && cachedProf.email === email && cachedProf.nick) || '';
             const payload = {
                 email,
                 username: email,
@@ -3120,11 +3124,13 @@
                 nick: resolvedNick,
                 playerId: getCurrentPlayerIdentity(),
                 guestId: guestPid,
-                clientBalance: Math.max(0, Math.floor(Number(state.balance) || 0)),
-                clientWelcomeClaimed: Boolean(state.welcomeClaimed),
-                clientRounds: Math.max(0, Math.floor(Number(state.rounds) || 0)),
-                clientWins: Math.max(0, Math.floor(Number(state.wins) || 0)),
-                clientTotalDepositedBsk: Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0))
+                hasLocalUserRecord: Boolean(savedLocalU || (cachedProf && cachedProf.email === email)),
+                clientSavedNick: knownNick,
+                clientBalance: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.balance) ?? state.balance) || 0)),
+                clientWelcomeClaimed: Boolean((savedLocalU && savedLocalU.welcomeClaimed) || state.welcomeClaimed),
+                clientRounds: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.rounds) ?? state.rounds) || 0)),
+                clientWins: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.wins) ?? state.wins) || 0)),
+                clientTotalDepositedBsk: Math.max(0, Math.floor(Number((savedLocalU && savedLocalU.totalDepositedBsk) ?? state.totalDepositedBsk) || 0))
             };
 
             let resp = null;
@@ -3859,8 +3865,28 @@
                 updateAuthUI(data.user);
             } else if (!data.authenticated) {
                 const cachedProfile = getSavedSessionProfile();
-                if (currentUserEmail && cachedProfile && cachedProfile.email === currentUserEmail) {
-                    updateAuthUI(cachedProfile);
+                const localUsers = getUsersMap();
+                const localU = currentUserEmail ? localUsers[currentUserEmail] : null;
+                if (currentUserEmail && (cachedProfile || localU)) {
+                    const restoreNick = (cachedProfile && cachedProfile.nick) || (localU && localU.nick) || currentUserEmail.split('@')[0];
+                    updateAuthUI({ email: currentUserEmail, nick: restoreNick });
+                    if (!window._brRestoringSession) {
+                        window._brRestoringSession = true;
+                        apiPost('/api/auth/restore', {
+                            email: currentUserEmail,
+                            nick: restoreNick,
+                            playerId: getCurrentPlayerIdentity(),
+                            balance: Math.max(0, Math.floor(Number((localU && localU.balance) ?? state.balance) || 0)),
+                            welcomeClaimed: Boolean((localU && localU.welcomeClaimed) || state.welcomeClaimed),
+                            totalDepositedBsk: Math.max(0, Math.floor(Number((localU && localU.totalDepositedBsk) ?? state.totalDepositedBsk) || 0)),
+                            rounds: Math.max(0, Math.floor(Number((localU && localU.rounds) ?? state.rounds) || 0)),
+                            wins: Math.max(0, Math.floor(Number((localU && localU.wins) ?? state.wins) || 0))
+                        }).then(r => {
+                            if (r && r.token) setSessionToken(r.token);
+                        }).catch(() => {}).finally(() => {
+                            window._brRestoringSession = false;
+                        });
+                    }
                 }
             }
             if (typeof data.balance === 'number') {
