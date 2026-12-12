@@ -4103,7 +4103,10 @@
                     nick: data.user.nick || currentUserEmail.split('@')[0],
                     balance: typeof data.balance === 'number' ? data.balance : state.balance,
                     welcomeClaimed: typeof data.welcomeClaimed === 'boolean' ? data.welcomeClaimed : state.welcomeClaimed,
-                    totalDepositedBsk: typeof data.totalDepositedBsk === 'number' ? data.totalDepositedBsk : state.totalDepositedBsk,
+                    totalDepositedBsk: Math.max(
+                        typeof data.totalDepositedBsk === 'number' ? Math.max(0, Math.floor(data.totalDepositedBsk)) : 0,
+                        Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].totalDepositedBsk) ?? state.totalDepositedBsk) || 0))
+                    ),
                     rounds: typeof data.rounds === 'number' ? data.rounds : state.rounds,
                     wins: typeof data.wins === 'number' ? data.wins : state.wins
                 };
@@ -4166,7 +4169,9 @@
                 _didStateUpdate = true;
             }
             if (_canApplyServerStats && typeof data.totalDepositedBsk === 'number') {
-                state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
+                const srvDep = Math.max(0, Math.floor(data.totalDepositedBsk));
+                const curDep = Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0));
+                state.totalDepositedBsk = Math.max(srvDep, curDep);
                 _didStateUpdate = true;
             }
             if (_canApplyServerStats && typeof data.welcomeClaimed === 'boolean') {

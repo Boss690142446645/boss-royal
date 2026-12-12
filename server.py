@@ -1324,6 +1324,8 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 c_welcome = bool(body.get("clientWelcomeClaimed", False))
                 if c_bal > int(u.get("balance", 0)):
                     u["balance"] = c_bal
+                if c_dep > int(u.get("totalDepositedBsk", 0)):
+                    u["totalDepositedBsk"] = c_dep
                 if c_rounds > int(u.get("rounds", 0)):
                     u["rounds"] = c_rounds
                 if c_wins > int(u.get("wins", 0)):
