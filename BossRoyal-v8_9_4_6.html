@@ -3338,7 +3338,8 @@
                 }
             }
 
-            if (resp.token) setSessionToken(resp.token);
+            if (resp.token) window._brManualLogout = false;
+                setSessionToken(resp.token);
             currentUserEmail = email;
             localStorage.setItem('br_current_user', email);
             const normalizedUser = resp.user
@@ -3407,8 +3408,16 @@
         if (prevTok) {
             apiPost('/api/auth/logout', { token: prevTok }).catch(() => {});
         }
+        window._brManualLogout = true;
         currentUserEmail = null;
-        localStorage.removeItem('br_current_user');
+        try {
+            localStorage.removeItem('br_current_user');
+            localStorage.removeItem('br_session_token');
+            localStorage.removeItem('br_saved_session_profile');
+            const gid = localStorage.getItem('br_guest_uid') || '';
+            if (gid) localStorage.removeItem('br_welcome_claimed_guest_' + gid);
+            localStorage.removeItem('br_welcome_claimed_guest_default');
+        } catch {}
         setSessionToken('');
         setSavedSessionProfile(null);
         _prevRenderedBalance = null;
@@ -4143,7 +4152,7 @@
                 }
             }
             let _didStateUpdate = false;
-            const _canApplyServerStats = Boolean(data.authenticated) || !currentUserEmail;
+            const _canApplyServerStats = (Boolean(data.authenticated) || !currentUserEmail) && !window._brManualLogout;
             if (_canApplyServerStats && typeof data.balance === 'number') {
                 state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
                 _didStateUpdate = true;
