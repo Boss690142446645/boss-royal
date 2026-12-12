@@ -7,3 +7,7 @@ __pycache__/
 .env
 stop_bossroyal.bat
 start_bossroyal_silent.vbs
+bossroyal_server_state.json
+bossroyal_server_state.json.bak
+backups/
+bossroyal_persistent_data/
