@@ -1095,6 +1095,18 @@
             background: rgba(245, 185, 66, 0.16);
             color: var(--accent);
         }
+        .thumb-slots { background: radial-gradient(circle at 30% 20%, #f59e0b, #92400e 55%, #090d16 100%); }
+        .slots-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 10px 6px; }
+        .slots-reels-row { display: grid; grid-template-columns: repeat(3, minmax(76px, 110px)); gap: 12px; justify-content: center; }
+        .slot-reel-box { min-height: 98px; border-radius: 16px; background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(245, 185, 66, 0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 8px; box-shadow: inset 0 0 18px rgba(0,0,0,0.45); transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+        .slot-reel-box.spinning { border-color: #38bdf8; box-shadow: 0 0 18px rgba(56, 189, 248, 0.3); }
+        .slot-reel-box.win-glow { border-color: var(--success); box-shadow: 0 0 22px rgba(16, 185, 129, 0.45); transform: scale(1.03); }
+        .slot-reel-box.lose-glow { border-color: var(--danger); box-shadow: 0 0 18px rgba(239, 68, 68, 0.35); }
+        .slot-reel-icon { font-size: 2.1rem; line-height: 1.1; }
+        .slot-reel-label { font-size: 0.7rem; font-weight: 800; color: var(--text-muted); letter-spacing: 0.4px; text-transform: uppercase; }
+        .slots-paytable-mini { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; font-size: 0.74rem; color: var(--text-muted); }
+        .slots-paytable-pill { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-weight: 700; }
+
 
 
         /* CASES STUDIO */
@@ -2133,6 +2145,27 @@
                                 <button class="btn btn-gold" style="padding: 7px 11px;">▶</button>
                             </div>
                         </div>
+
+                        <div class="game-card" onclick="switchView('slots')">
+                            <div class="game-thumb thumb-slots">
+                                <span class="game-pill">● NEW</span>
+                                <svg viewBox="0 0 120 120">
+                                    <rect x="18" y="26" width="84" height="68" rx="14" fill="#0f172a" stroke="#f5b942" stroke-width="3.5"/>
+                                    <line x1="46" y1="26" x2="46" y2="94" stroke="#334155" stroke-width="2.5"/>
+                                    <line x1="74" y1="26" x2="74" y2="94" stroke="#334155" stroke-width="2.5"/>
+                                    <text x="25" y="67" font-size="18">🍒</text>
+                                    <text x="52" y="67" font-size="18">💎</text>
+                                    <text x="79" y="67" font-size="18">👑</text>
+                                </svg>
+                            </div>
+                            <div class="game-meta">
+                                <div>
+                                    <h3>Royal Slots</h3>
+                                    <span>3 барабана • До 35x</span>
+                                </div>
+                                <button class="btn btn-gold" style="padding: 7px 11px;">▶</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -2224,6 +2257,7 @@
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
                         <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
                     <div class="history-pills" id="bj-history">
@@ -2282,6 +2316,7 @@
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
                         <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
                     <div class="history-pills" id="roul-history">
@@ -2339,6 +2374,7 @@
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
                         <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
                     <div class="score-badge">
@@ -2399,6 +2435,7 @@
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
                         <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
                     <div class="history-pills" id="crash-history">
@@ -2512,7 +2549,73 @@
                 </div>
             </div>
 
-            <footer class="site-support-footer" style="background: linear-gradient(135deg, rgba(245,185,66,0.08), rgba(19,26,37,0.96)); border-color: rgba(245,185,66,0.25);">
+                        <!-- 6. ROYAL SLOTS -->
+            <div id="view-slots" class="view-section">
+                <div class="arena-topbar">
+                    <button class="btn btn-dark" onclick="switchView('lobby')">← Назад в лобби</button>
+
+                    <div class="quick-game-switch">
+                        <button type="button" class="qgame-btn" data-qgame="blackjack" onclick="switchView('blackjack')">♠️ BJ</button>
+                        <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
+                        <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
+                        <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
+                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn active" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
+                    </div>
+
+                    <div class="history-pills" id="slots-history">
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">История:</span>
+                    </div>
+                </div>
+
+                <div class="game-board">
+                    <div class="slots-stage">
+                        <div class="slots-reels-row">
+                            <div class="slot-reel-box" id="slot-reel-0">
+                                <div class="slot-reel-icon" id="slot-icon-0">🍒</div>
+                                <div class="slot-reel-label" id="slot-label-0">Cherry</div>
+                            </div>
+                            <div class="slot-reel-box" id="slot-reel-1">
+                                <div class="slot-reel-icon" id="slot-icon-1">💎</div>
+                                <div class="slot-reel-label" id="slot-label-1">Diamond</div>
+                            </div>
+                            <div class="slot-reel-box" id="slot-reel-2">
+                                <div class="slot-reel-icon" id="slot-icon-2">👑</div>
+                                <div class="slot-reel-label" id="slot-label-2">Crown</div>
+                            </div>
+                        </div>
+
+                        <div class="table-message" id="slots-status">Выберите ставку и нажмите «Крутить»</div>
+
+                        <div class="slots-paytable-mini">
+                            <span class="slots-paytable-pill">🍒×3 = 2.00x</span>
+                            <span class="slots-paytable-pill">🍋×3 = 3.00x</span>
+                            <span class="slots-paytable-pill">💎×3 = 5.00x</span>
+                            <span class="slots-paytable-pill">👑×3 = 8.00x</span>
+                            <span class="slots-paytable-pill">7️⃣×3 = 15.00x</span>
+                            <span class="slots-paytable-pill">🔥×3 = 35.00x</span>
+                        </div>
+                    </div>
+
+                    <div class="controls-bar">
+                        <div class="chips-group" data-bet-group="slots">
+                            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Ставка:</span>
+                            <button class="bet-chip active" onclick="pickBet(10, this, 'slots')">10</button>
+                            <button class="bet-chip" onclick="pickBet(25, this, 'slots')">25</button>
+                            <button class="bet-chip" onclick="pickBet(50, this, 'slots')">50</button>
+                            <button class="bet-chip" onclick="pickAllIn(this, 'slots')">MAX</button>
+                            <input type="number" id="custom-bet-slots" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('slots', this.value)">
+                            <button type="button" class="bet-mod-btn" onclick="modBet('slots', 'half')" title="Половина ставки">/2</button>
+                            <button type="button" class="bet-mod-btn" onclick="modBet('slots', 'double')" title="Удвоить ставку">x2</button>
+                            <button type="button" class="bet-mod-btn" onclick="modBet('slots', 'rebet')" title="Повторить прошлую ставку">Rebet</button>
+                        </div>
+
+                        <button class="btn btn-gold" id="slots-spin-btn" onclick="spinSlotsGame()">🎰 Крутить</button>
+                    </div>
+                </div>
+            </div>
+
+<footer class="site-support-footer" style="background: linear-gradient(135deg, rgba(245,185,66,0.08), rgba(19,26,37,0.96)); border-color: rgba(245,185,66,0.25);">
                 <div style="display:flex; align-items:center; gap:12px;">
                     <div style="width:40px;height:40px;border-radius:12px;background:rgba(245,185,66,0.16);border:1px solid rgba(245,185,66,0.35);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">👑</div>
                     <div>
@@ -2928,7 +3031,7 @@
         if (l2) l2.textContent = `1 TON = $${liveTonUsd.toFixed(6)} (≈ ${tonInBsk} BSK)`;
         calcDepositCoins();
         recalcWithdraw();
-        ['bj', 'roul', 'mines', 'crash', 'dice'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        ['bj', 'roul', 'mines', 'crash', 'dice', 'slots'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
         updateDiceCalculator();
         selectCaseType('starter');
     }
@@ -3783,7 +3886,7 @@
     function openModal(id) {
         if (id === 'deposit-modal') { updateDepositAddressUI(); calcDepositCoins(); }
         if (id === 'withdraw-modal') recalcWithdraw();
-        ['bj', 'roul', 'mines', 'crash', 'dice'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        ['bj', 'roul', 'mines', 'crash', 'dice', 'slots'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
         if (id === 'auth-modal') {
             const pInp = document.getElementById('auth-pass');
             const openSvg = document.getElementById('eye-icon-open');
@@ -4347,9 +4450,9 @@
 
     setInterval(syncFromBackend, 15000);
 
-    const bets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10 };
-    const armedMax = { bj: false, roul: false, mines: false, crash: false, dice: false };
-    let maxArmTimer = { bj: null, roul: null, mines: null, crash: null, dice: null };
+    const bets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10, slots: 10 };
+    const armedMax = { bj: false, roul: false, mines: false, crash: false, dice: false, slots: false };
+    let maxArmTimer = { bj: null, roul: null, mines: null, crash: null, dice: null, slots: null };
 
     function resetMaxArm(game) {
         armedMax[game] = false;
@@ -4372,7 +4475,7 @@
         if (game === 'dice') updateDiceCalculator();
     }
 
-    const lastPlayedBets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10 };
+    const lastPlayedBets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10, slots: 10 };
 
     function rememberLastBet(game, amt) {
         const clean = Math.max(1, Math.floor(Number(amt) || 0));
@@ -5282,6 +5385,100 @@
             document.getElementById('dice-status').textContent = err.message || 'Ошибка броска';
         } finally {
             diceSpinning = false;
+            btn.disabled = false;
+        }
+    }
+
+    // --- 6. ROYAL SLOTS ---
+    let slotsSpinning = false;
+    const SLOT_PREVIEW_POOL = [
+        { id: 'cherry', icon: '🍒', label: 'Cherry' },
+        { id: 'lemon', icon: '🍋', label: 'Lemon' },
+        { id: 'diamond', icon: '💎', label: 'Diamond' },
+        { id: 'crown', icon: '👑', label: 'Crown' },
+        { id: 'seven', icon: '7️⃣', label: 'Royal 7' },
+        { id: 'jackpot', icon: '🔥', label: 'Boss Fire' }
+    ];
+
+    async function spinSlotsGame() {
+        if (slotsSpinning) return;
+        const stake = Math.floor(Number(bets.slots) || 0);
+        if (stake <= 0) return;
+        if (state.balance < stake) {
+            document.getElementById('slots-status').textContent = 'Недостаточно BSK для ставки';
+            return;
+        }
+
+        slotsSpinning = true;
+        const btn = document.getElementById('slots-spin-btn');
+        const statusEl = document.getElementById('slots-status');
+        const reelBoxes = [0, 1, 2].map(i => document.getElementById('slot-reel-' + i));
+        const reelIcons = [0, 1, 2].map(i => document.getElementById('slot-icon-' + i));
+        const reelLabels = [0, 1, 2].map(i => document.getElementById('slot-label-' + i));
+
+        btn.disabled = true;
+        reelBoxes.forEach(box => {
+            if (!box) return;
+            box.classList.remove('win-glow', 'lose-glow');
+            box.classList.add('spinning');
+        });
+        if (statusEl) statusEl.textContent = 'Крутим барабаны...';
+        playTone(460, 0.04, 'triangle', 0.06);
+
+        let animInterval = null;
+        try {
+            const reqPromise = apiPost('/api/games/slots', {
+                playerId: getCurrentPlayerIdentity(),
+                bet: stake
+            });
+
+            animInterval = setInterval(() => {
+                for (let i = 0; i < 3; i++) {
+                    const pick = SLOT_PREVIEW_POOL[Math.floor(Math.random() * SLOT_PREVIEW_POOL.length)];
+                    if (reelIcons[i]) reelIcons[i].textContent = pick.icon;
+                    if (reelLabels[i]) reelLabels[i].textContent = pick.label;
+                }
+            }, 65);
+
+            const [resp] = await Promise.all([
+                reqPromise,
+                new Promise(r => setTimeout(r, 420))
+            ]);
+
+            clearInterval(animInterval);
+            const reels = Array.isArray(resp.reels) ? resp.reels : [];
+            for (let i = 0; i < 3; i++) {
+                const sym = reels[i] || SLOT_PREVIEW_POOL[0];
+                if (reelIcons[i]) reelIcons[i].textContent = sym.icon || '🍒';
+                if (reelLabels[i]) reelLabels[i].textContent = sym.label || 'Cherry';
+                if (reelBoxes[i]) reelBoxes[i].classList.remove('spinning');
+            }
+
+            rememberLastBet('slots', stake);
+            const multNum = Number(resp.mult || 0);
+            if (resp.won && Number(resp.payout || 0) > 0) {
+                reelBoxes.forEach(box => { if (box) box.classList.add('win-glow'); });
+                if (statusEl) {
+                    statusEl.textContent = `Комбинация ${reels.map(r => r.icon).join('')}! Победа +${resp.payout} BSK (${multNum.toFixed(2)}x)`;
+                }
+                pushHist('slots-history', 'win', `+${resp.delta}`);
+                recordBetHistory('Royal Slots', stake, `${multNum.toFixed(2)}x`, resp.delta);
+                playWinSound();
+            } else {
+                reelBoxes.forEach(box => { if (box) box.classList.add('lose-glow'); });
+                if (statusEl) {
+                    statusEl.textContent = `Выпало ${reels.map(r => r.icon).join('')}. Проигрыш ${resp.delta} BSK`;
+                }
+                pushHist('slots-history', 'lose', `${resp.delta}`);
+                recordBetHistory('Royal Slots', stake, '0.00x', resp.delta);
+                playLoseSound();
+            }
+        } catch (err) {
+            clearInterval(animInterval);
+            reelBoxes.forEach(box => { if (box) box.classList.remove('spinning'); });
+            if (statusEl) statusEl.textContent = err.message || 'Ошибка прокрута';
+        } finally {
+            slotsSpinning = false;
             btn.disabled = false;
         }
     }

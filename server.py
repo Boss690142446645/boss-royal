@@ -1963,6 +1963,100 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "balance": pl["balance"],
             }
 
+        if path == "/api/games/slots":
+            bet = int(body.get("bet") or 0)
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            pl["rounds"] = int(pl.get("rounds", 0)) + 1
+
+            slot_symbols = [
+                {"id": "cherry", "icon": "🍒", "label": "Cherry", "weight": 34},
+                {"id": "lemon", "icon": "🍋", "label": "Lemon", "weight": 26},
+                {"id": "diamond", "icon": "💎", "label": "Diamond", "weight": 18},
+                {"id": "crown", "icon": "👑", "label": "Crown", "weight": 12},
+                {"id": "seven", "icon": "7️⃣", "label": "Royal 7", "weight": 7},
+                {"id": "jackpot", "icon": "🔥", "label": "Boss Fire", "weight": 3},
+            ]
+            payout_table = {
+                "cherry": 2.0,
+                "lemon": 3.0,
+                "diamond": 5.0,
+                "crown": 8.0,
+                "seven": 15.0,
+                "jackpot": 35.0,
+            }
+
+            total_w = sum(s["weight"] for s in slot_symbols)
+
+            def _spin_one() -> dict:
+                roll_w = random.uniform(0, total_w)
+                acc_w = 0.0
+                for sym in slot_symbols:
+                    acc_w += float(sym["weight"])
+                    if roll_w <= acc_w:
+                        return sym
+                return slot_symbols[0]
+
+            reels = [_spin_one(), _spin_one(), _spin_one()]
+            ids = [r["id"] for r in reels]
+
+            won = False
+            mult = 0.0
+            win_kind = "none"
+
+            if ids[0] == ids[1] == ids[2]:
+                won = True
+                mult = payout_table.get(ids[0], 2.0)
+                win_kind = "triple"
+            elif ids[0] == ids[1] or ids[1] == ids[2] or ids[0] == ids[2]:
+                pair_id = ids[0] if ids[0] == ids[1] else (ids[1] if ids[1] == ids[2] else ids[0])
+                pair_mults = {
+                    "cherry": 1.2,
+                    "lemon": 1.3,
+                    "diamond": 1.5,
+                    "crown": 2.0,
+                    "seven": 3.0,
+                    "jackpot": 5.0,
+                }
+                won = True
+                mult = pair_mults.get(pair_id, 1.2)
+                win_kind = "pair"
+
+            payout = int(math.floor(bet * mult)) if won else 0
+            if won and payout > 0:
+                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+                pl["wins"] = int(pl.get("wins", 0)) + 1
+                combo_txt = "".join(r["icon"] for r in reels)
+                _push_live_event(
+                    st,
+                    _sanitize_public_nick(pl.get("nick")),
+                    "Slots",
+                    f"выбил {combo_txt} и забрал +{payout} BSK ({mult:.2f}x) в Royal Slots",
+                    payout,
+                )
+
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["rounds"] = pl["rounds"]
+                u["wins"] = pl["wins"]
+
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "reels": [{"id": r["id"], "icon": r["icon"], "label": r["label"]} for r in reels],
+                "won": won,
+                "winKind": win_kind,
+                "mult": mult,
+                "payout": payout,
+                "delta": payout - bet,
+                "balance": pl["balance"],
+            }
+
         return 404, {"ok": False, "error": "Маршрут не найден."}
 
 
