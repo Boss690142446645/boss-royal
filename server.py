@@ -222,6 +222,24 @@ def _load_state_unlocked() -> dict:
         save_state(st)
         return st
 
+    try:
+        if STATE_FILE.exists():
+            cur_obj = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(cur_obj, dict) and not (cur_obj.get("users") or cur_obj.get("players") or cur_obj.get("orders")):
+                bdir = DATA_DIR / "backups"
+                if bdir.exists():
+                    snaps = sorted(bdir.glob("state_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+                    for sp in snaps:
+                        try:
+                            s_obj = json.loads(sp.read_text(encoding="utf-8"))
+                            if isinstance(s_obj, dict) and (s_obj.get("users") or s_obj.get("players") or s_obj.get("orders")):
+                                STATE_FILE.write_text(sp.read_text(encoding="utf-8"), encoding="utf-8")
+                                break
+                        except Exception:
+                            continue
+    except Exception:
+        pass
+
     for candidate in (STATE_FILE, STATE_FILE.with_name(f"{STATE_FILE.name}.bak")):
         if not candidate.exists():
             continue
