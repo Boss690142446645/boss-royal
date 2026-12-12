@@ -3511,10 +3511,15 @@
     function isWelcomeClaimedLocal() {
         if (state && state.welcomeClaimed) return true;
         if (currentUserEmail) {
+            const cleanEmail = String(currentUserEmail).trim().toLowerCase();
             try {
                 const users = getUsersMap();
-                if (users[currentUserEmail] && users[currentUserEmail].welcomeClaimed) return true;
+                if (users[cleanEmail] && users[cleanEmail].welcomeClaimed) return true;
             } catch {}
+            try {
+                if (localStorage.getItem('br_welcome_claimed_user_' + cleanEmail) === '1') return true;
+            } catch {}
+            return false;
         }
         try {
             if (localStorage.getItem(getWelcomeScopeKey()) === '1') return true;
@@ -4155,7 +4160,7 @@
                 state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
                 _didStateUpdate = true;
             }
-            if (typeof data.welcomeClaimed === 'boolean') {
+            if (_canApplyServerStats && typeof data.welcomeClaimed === 'boolean') {
                 const localAlreadyClaimed = isWelcomeClaimedLocal();
                 const nextWelcome = Boolean(data.welcomeClaimed) || localAlreadyClaimed;
                 state.welcomeClaimed = nextWelcome;
