@@ -4091,25 +4091,40 @@
                     }
                 }
             }
+            let _didStateUpdate = false;
             if (typeof data.balance === 'number') {
                 state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
-                if (typeof data.rounds === 'number') state.rounds = Math.max(0, Math.floor(data.rounds));
-                if (typeof data.wins === 'number') state.wins = Math.max(0, Math.floor(data.wins));
-                if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
-                if (typeof data.welcomeClaimed === 'boolean') {
-                    const nextWelcome = Boolean(data.welcomeClaimed);
-                    state.welcomeClaimed = nextWelcome;
-                    try {
-                        if (nextWelcome) {
-                            localStorage.setItem(getWelcomeScopeKey(), '1');
-                            if (currentUserEmail) {
-                                localStorage.setItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase(), '1');
-                            }
-                        } else if (currentUserEmail) {
-                            localStorage.removeItem('br_welcome_claimed_user_' + String(currentUserEmail).trim().toLowerCase());
+                _didStateUpdate = true;
+            }
+            if (typeof data.rounds === 'number') {
+                state.rounds = Math.max(0, Math.floor(data.rounds));
+                _didStateUpdate = true;
+            }
+            if (typeof data.wins === 'number') {
+                state.wins = Math.max(0, Math.floor(data.wins));
+                _didStateUpdate = true;
+            }
+            if (typeof data.totalDepositedBsk === 'number') {
+                state.totalDepositedBsk = Math.max(0, Math.floor(data.totalDepositedBsk));
+                _didStateUpdate = true;
+            }
+            if (typeof data.welcomeClaimed === 'boolean') {
+                const nextWelcome = Boolean(data.welcomeClaimed);
+                state.welcomeClaimed = nextWelcome;
+                _didStateUpdate = true;
+                try {
+                    const cleanEmail = String(currentUserEmail || '').trim().toLowerCase();
+                    if (nextWelcome) {
+                        localStorage.setItem(getWelcomeScopeKey(), '1');
+                        if (cleanEmail) {
+                            localStorage.setItem('br_welcome_claimed_user_' + cleanEmail, '1');
                         }
-                    } catch {}
-                }
+                    } else if (cleanEmail) {
+                        localStorage.removeItem('br_welcome_claimed_user_' + cleanEmail);
+                    }
+                } catch {}
+            }
+            if (_didStateUpdate) {
                 saveUserState();
                 syncUI();
             }
