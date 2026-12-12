@@ -2151,26 +2151,6 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
                 "siteNotice": st.get("siteNotice", ""),
             }
 
-        if path == "/api/admin/backup":
-            session_user = _resolve_session_user(st, req_token)
-            if not session_user:
-                return 401, {"ok": False, "error": "Требуется авторизация для скачивания резервной копии."}
-            safe_users = {}
-            for em, u_data in st.get("users", {}).items():
-                if isinstance(u_data, dict):
-                    u_copy = dict(u_data)
-                    u_copy.pop("passwordHash", None)
-                    u_copy.pop("salt", None)
-                    safe_users[em] = u_copy
-            return 200, {
-                "ok": True,
-                "exportedAt": int(_now()),
-                "users": safe_users,
-                "players": st.get("players", {}),
-                "orders": st.get("orders", {}),
-                "siteMode": st.get("siteMode", "open"),
-            }
-
         return 404, {"ok": False, "error": "Неизвестный GET-маршрут."}
 
 

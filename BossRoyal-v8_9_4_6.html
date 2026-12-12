@@ -2851,10 +2851,7 @@
                     <p>Игры / Победы / Винрейт: <strong id="prof-games">0</strong> / <strong id="prof-wins">0</strong> (<strong id="prof-winrate">0%</strong>)</p>
                     <p>Приветственный бонус: <strong id="prof-welcome-status">Не получен</strong></p>
                 </div>
-                <div style="display: flex; gap: 8px; flex-direction: column;">
-                    <button type="button" class="btn btn-gold" style="width: 100%;" onclick="downloadStateBackup()">💾 Скачать резервную копию данных (.json)</button>
-                    <button type="button" class="btn btn-dark" style="width: 100%;" onclick="logoutUser()">Выйти из аккаунта</button>
-                </div>
+                <button type="button" class="btn btn-dark" style="width: 100%;" onclick="logoutUser()">Выйти из аккаунта</button>
             </div>
         </div>
     </div>
@@ -3459,33 +3456,6 @@
         }
         const unlBanner = document.getElementById('unlinked-account-banner');
         if (unlBanner) unlBanner.style.display = userObj ? 'none' : 'flex';
-    }
-
-    async function downloadStateBackup() {
-        try {
-            const base = String(BACKEND_URL || '').replace(/\/+$/, '');
-            const res = await fetch(`${base}/api/admin/backup`, {
-                headers: { 'X-Session-Token': getSessionToken() }
-            });
-            const data = await res.json();
-            if (!res.ok || !data.ok) {
-                showSiteAlert(data.error || 'Не удалось скачать резервную копию.', true);
-                return;
-            }
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-            a.href = url;
-            a.download = `bossroyal_backup_${stamp}.json`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-            showSiteAlert('Резервная копия состояния скачана!', false);
-        } catch {
-            showSiteAlert('Ошибка при скачивании резервной копии.', true);
-        }
     }
 
 
@@ -4142,6 +4112,15 @@
                             if (r && r.token) {
                                 setSessionToken(r.token);
                                 syncFromBackend();
+                            } else if (r && r.ok === false) {
+                                currentUserEmail = null;
+                                try {
+                                    localStorage.removeItem('br_current_user');
+                                    localStorage.removeItem('br_session_token');
+                                    localStorage.removeItem('br_saved_session_profile');
+                                } catch {}
+                                updateAuthUI(null);
+                                syncUI();
                             }
                         }).catch(() => {}).finally(() => {
                             window._brRestoringSession = false;
