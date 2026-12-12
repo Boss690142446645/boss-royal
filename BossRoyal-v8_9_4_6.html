@@ -2842,14 +2842,19 @@
             </div>
 
             <div id="auth-logged-in-view" style="display: none;">
-                <div class="info-list" style="margin-bottom: 16px;">
+                <div class="info-list" style="margin-bottom: 14px;">
                     <p>Игрок: <strong id="prof-nick">-</strong></p>
                     <p>Почта: <strong id="prof-email">-</strong></p>
                     <p>Уровень аккаунта: <strong id="prof-lvl" style="color: var(--accent);">LVL 1</strong></p>
+                    <p>Баланс: <strong id="prof-bal" style="color: var(--success);">0 BSK</strong></p>
                     <p>Всего пополнено: <strong id="prof-dep">0 BSK</strong></p>
-                    <p>Сыграно игр: <strong id="prof-games">0</strong></p>
+                    <p>Игры / Победы / Винрейт: <strong id="prof-games">0</strong> / <strong id="prof-wins">0</strong> (<strong id="prof-winrate">0%</strong>)</p>
+                    <p>Приветственный бонус: <strong id="prof-welcome-status">Не получен</strong></p>
                 </div>
-                <button class="btn btn-dark" style="width: 100%;" onclick="logoutUser()">Выйти из аккаунта</button>
+                <div style="display: flex; gap: 8px; flex-direction: column;">
+                    <button type="button" class="btn btn-gold" style="width: 100%;" onclick="downloadStateBackup()">💾 Скачать резервную копию данных (.json)</button>
+                    <button type="button" class="btn btn-dark" style="width: 100%;" onclick="logoutUser()">Выйти из аккаунта</button>
+                </div>
             </div>
         </div>
     </div>
@@ -3432,6 +3437,20 @@
             document.getElementById('prof-lvl').textContent = `LVL ${getAccountLevel()}`;
             document.getElementById('prof-dep').textContent = `${state.totalDepositedBsk} BSK`;
             document.getElementById('prof-games').textContent = state.rounds;
+            const profBalEl = document.getElementById('prof-bal');
+            if (profBalEl) profBalEl.textContent = `${state.balance} BSK`;
+            const profWinsEl = document.getElementById('prof-wins');
+            if (profWinsEl) profWinsEl.textContent = state.wins;
+            const profWrEl = document.getElementById('prof-winrate');
+            if (profWrEl) {
+                const wr = state.rounds > 0 ? Math.round((state.wins / state.rounds) * 100) : 0;
+                profWrEl.textContent = `${wr}%`;
+            }
+            const profWelcomeEl = document.getElementById('prof-welcome-status');
+            if (profWelcomeEl) {
+                profWelcomeEl.textContent = isWelcomeClaimedLocal() ? '✔ Получен' : 'Доступен (+50 BSK)';
+                profWelcomeEl.style.color = isWelcomeClaimedLocal() ? 'var(--success)' : 'var(--accent)';
+            }
         } else {
             loggedOut.style.display = 'block';
             loggedIn.style.display = 'none';
@@ -3441,6 +3460,34 @@
         const unlBanner = document.getElementById('unlinked-account-banner');
         if (unlBanner) unlBanner.style.display = userObj ? 'none' : 'flex';
     }
+
+    async function downloadStateBackup() {
+        try {
+            const base = String(BACKEND_URL || '').replace(/\/+$/, '');
+            const res = await fetch(`${base}/api/admin/backup`, {
+                headers: { 'X-Session-Token': getSessionToken() }
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                showSiteAlert(data.error || 'Не удалось скачать резервную копию.', true);
+                return;
+            }
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+            a.href = url;
+            a.download = `bossroyal_backup_${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showSiteAlert('Резервная копия состояния скачана!', false);
+        } catch {
+            showSiteAlert('Ошибка при скачивании резервной копии.', true);
+        }
+    }
+
 
     function getLevelProgressInfo(totalDep) {
         const dep = Math.max(0, Math.floor(Number(totalDep) || 0));
@@ -3697,10 +3744,17 @@
 
         setTrackStatus(`Загрузка: ${rawList.join(" / ")}...`);
         let idx = 0;
+        const failedTracksCount = Number(arguments[0]) || 0;
         const tryNext = () => {
             if (!musicEnabled) return;
             if (idx >= urls.length) {
-                setTrackStatus(`Не найден файл: ${rawList.join(" / ")} (проверь папку с сервером)`);
+                if (failedTracksCount + 1 < CASINO_TRACKS.length) {
+                    currentTrackIdx = (currentTrackIdx + 1) % CASINO_TRACKS.length;
+                    setTrackStatus(`Пропуск недоступного трека: ${rawList[0] || ''}...`);
+                    playCurrentCasinoTrack(failedTracksCount + 1);
+                } else {
+                    setTrackStatus('Не найдены аудиофайлы casino_1..casino_7 рядом с server.py');
+                }
                 return;
             }
             const nextUrl = urls[idx++];

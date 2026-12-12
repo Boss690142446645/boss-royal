@@ -859,6 +859,35 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
     user["welcomeClaimed"] = account_welcome
     return pl_canon
 
+def _merge_guest_progress_into_user(st: dict, guest_id: str, user: dict) -> None:
+    gid = str(guest_id or "").strip()
+    if not gid or not gid.startswith("Guest_"):
+        return
+    players = st.get("players", {})
+    g_pl = players.get(gid)
+    if not isinstance(g_pl, dict):
+        return
+    if g_pl.get("mergedIntoEmail"):
+        return
+
+    g_bal = max(0, int(g_pl.get("balance", 0)))
+    g_rounds = max(0, int(g_pl.get("rounds", 0)))
+    g_wins = max(0, int(g_pl.get("wins", 0)))
+    g_welcome = bool(g_pl.get("welcomeClaimed", False))
+
+    if g_bal > 0:
+        user["balance"] = min(MAX_BALANCE, int(user.get("balance", 0)) + g_bal)
+    if g_rounds > 0:
+        user["rounds"] = int(user.get("rounds", 0)) + g_rounds
+    if g_wins > 0:
+        user["wins"] = int(user.get("wins", 0)) + g_wins
+    if g_welcome:
+        user["welcomeClaimed"] = True
+
+    g_pl["balance"] = 0
+    g_pl["mergedIntoEmail"] = user["email"]
+
+
 def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = str(raw_nick or "Player").strip()
     txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
@@ -1195,6 +1224,8 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "wins": init_wins,
                     "createdAt": int(_now()),
                 }
+                guest_id = str(body.get("guestId") or "").strip()[:80]
+                _merge_guest_progress_into_user(st, guest_id, users[email])
                 pl = _sync_player_with_user(st, player_id, users[email])
                 new_tok = _issue_session_token(st, email)
                 save_state(st)
@@ -1270,6 +1301,8 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     u["wins"] = c_wins
                 if c_welcome:
                     u["welcomeClaimed"] = True
+                guest_id = str(body.get("guestId") or "").strip()[:80]
+                _merge_guest_progress_into_user(st, guest_id, u)
                 pl = _sync_player_with_user(st, player_id, u)
                 new_tok = _issue_session_token(st, email)
                 save_state(st)
@@ -2116,6 +2149,26 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
                 "realOnline": max(1, real_online),
                 "siteMode": st.get("siteMode", "open"),
                 "siteNotice": st.get("siteNotice", ""),
+            }
+
+        if path == "/api/admin/backup":
+            session_user = _resolve_session_user(st, req_token)
+            if not session_user:
+                return 401, {"ok": False, "error": "Требуется авторизация для скачивания резервной копии."}
+            safe_users = {}
+            for em, u_data in st.get("users", {}).items():
+                if isinstance(u_data, dict):
+                    u_copy = dict(u_data)
+                    u_copy.pop("passwordHash", None)
+                    u_copy.pop("salt", None)
+                    safe_users[em] = u_copy
+            return 200, {
+                "ok": True,
+                "exportedAt": int(_now()),
+                "users": safe_users,
+                "players": st.get("players", {}),
+                "orders": st.get("orders", {}),
+                "siteMode": st.get("siteMode", "open"),
             }
 
         return 404, {"ok": False, "error": "Неизвестный GET-маршрут."}
