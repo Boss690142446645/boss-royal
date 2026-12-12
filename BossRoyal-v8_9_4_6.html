@@ -4277,8 +4277,41 @@
             }
             if (data.authenticated && Array.isArray(data.betHistory) && currentUserEmail) {
                 try {
-                    const mergedBh = data.betHistory.slice(0, 50);
-                    localStorage.setItem(getBetHistoryKey(), JSON.stringify(mergedBh));
+                    const localBh = getBetHistoryList();
+                    const srvBh = data.betHistory.slice(0, 50);
+                    const combined = [];
+                    const seenKeys = new Set();
+                    const makeSig = (it) => `${it.game || ''}|${Number(it.stake) || 0}|${it.mult || ''}|${Number(it.delta) || 0}|${it.time || ''}`;
+                    srvBh.forEach((it) => {
+                        if (!it) return;
+                        const k = makeSig(it);
+                        if (!seenKeys.has(k)) {
+                            seenKeys.add(k);
+                            combined.push({
+                                game: String(it.game || 'Игра').slice(0, 40),
+                                stake: Math.floor(Number(it.stake) || 0),
+                                mult: String(it.mult || '-').slice(0, 20),
+                                delta: Math.floor(Number(it.delta) || 0),
+                                time: String(it.time || '').slice(0, 12)
+                            });
+                        }
+                    });
+                    localBh.forEach((it) => {
+                        if (!it) return;
+                        const k = makeSig(it);
+                        if (!seenKeys.has(k)) {
+                            seenKeys.add(k);
+                            combined.unshift({
+                                game: String(it.game || 'Игра').slice(0, 40),
+                                stake: Math.floor(Number(it.stake) || 0),
+                                mult: String(it.mult || '-').slice(0, 20),
+                                delta: Math.floor(Number(it.delta) || 0),
+                                time: String(it.time || '').slice(0, 12)
+                            });
+                        }
+                    });
+                    const finalBh = combined.slice(0, 50);
+                    localStorage.setItem(getBetHistoryKey(), JSON.stringify(finalBh));
                     if (document.getElementById('bet-history-modal')?.classList.contains('open')) {
                         renderBetHistoryModal();
                     }
@@ -4706,6 +4739,9 @@
 
     function clearBetHistory() {
         try { localStorage.removeItem(getBetHistoryKey()); } catch {}
+        if (currentUserEmail && getSessionToken()) {
+            apiPost('/api/history/clear', {}).catch(() => {});
+        }
         renderBetHistoryModal();
     }
 
@@ -4737,6 +4773,9 @@
     function openBetHistoryModal() {
         renderBetHistoryModal();
         openModal('bet-history-modal');
+        if (typeof syncFromBackend === 'function') {
+            syncFromBackend();
+        }
     }
 
     function copyOrderReqId(reqId, btnEl) {
