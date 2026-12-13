@@ -894,6 +894,23 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
     user["totalDepositedBsk"] = pl_canon["totalDepositedBsk"]
     pl_canon["rounds"] = max(0, int(user.get("rounds", pl_canon.get("rounds", 0))))
     pl_canon["wins"] = max(0, int(user.get("wins", pl_canon.get("wins", 0))))
+    computed_bank = max(
+        0,
+        int(user.get("totalBankBsk", 0)),
+        int(pl_canon.get("totalBankBsk", 0)),
+        int(pl_canon["totalDepositedBsk"]) + int(pl_canon["balance"]),
+    )
+    peak_bank = max(
+        0,
+        int(user.get("peakBankBsk", 0)),
+        int(pl_canon.get("peakBankBsk", 0)),
+        int(pl_canon["balance"]),
+        computed_bank,
+    )
+    pl_canon["totalBankBsk"] = min(MAX_BALANCE * 4, computed_bank)
+    pl_canon["peakBankBsk"] = min(MAX_BALANCE * 4, peak_bank)
+    user["totalBankBsk"] = pl_canon["totalBankBsk"]
+    user["peakBankBsk"] = pl_canon["peakBankBsk"]
     user["balance"] = pl_canon["balance"]
     user["welcomeClaimed"] = account_welcome
     return pl_canon
@@ -1052,19 +1069,24 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
         bal = max(0, int(p.get("balance", 0)))
         rounds = max(0, int(p.get("rounds", 0)))
         dep = max(0, int(p.get("totalDepositedBsk", 0)))
-        if bal == 0 and rounds == 0 and dep == 0:
+        total_bank = max(0, int(p.get("totalBankBsk", 0)), dep + bal)
+        peak_bank = max(0, int(p.get("peakBankBsk", 0)), bal, total_bank)
+        if bal == 0 and rounds == 0 and dep == 0 and total_bank == 0:
             continue
-        lvl = _calc_account_level(dep)
+        lvl_basis = max(dep, total_bank)
+        lvl = _calc_account_level(lvl_basis)
         wins_cnt = max(0, int(p.get("wins", 0)))
         items.append({
             "nick": _sanitize_public_nick(p.get("nick")),
             "balance": bal,
             "deposited": dep,
+            "totalBank": total_bank,
+            "peakBank": peak_bank,
             "level": lvl,
             "rounds": rounds,
             "wins": wins_cnt,
         })
-    items.sort(key=lambda x: (x["balance"], x["level"], x["rounds"]), reverse=True)
+    items.sort(key=lambda x: (x["totalBank"], x["balance"], x["level"], x["rounds"]), reverse=True)
     return items[:limit]
 
 

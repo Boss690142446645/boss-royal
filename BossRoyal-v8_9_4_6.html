@@ -7166,11 +7166,12 @@
         const formatRow = (p, idx, labelLvlPrefix) => {
             const bal = Math.max(0, Math.floor(Number(p.balance) || 0));
             const dep = Math.max(0, Math.floor(Number(p.deposited ?? p.totalDepositedBsk) || 0));
+            const totalBank = Math.max(0, Math.floor(Number(p.totalBank ?? p.peakBank) || (dep + bal)));
             const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
             const lvl = Math.max(1, Math.floor(Number(p.level) || 1));
             const rankCls = idx === 0 ? ' is-rank-1' : '';
-            const extraTag = dep > 0
-                ? `Поп: ${dep.toLocaleString('ru-RU')} BSK`
+            const extraTag = totalBank > 0
+                ? `Банк: ${totalBank.toLocaleString('ru-RU')} BSK`
                 : `Побед: ${wins}`;
             return `
             <div class="top-row${rankCls}">
