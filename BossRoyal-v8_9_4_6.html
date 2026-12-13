@@ -2097,6 +2097,147 @@
             transform: scale(1.1);
             color: var(--accent);
         }
+
+        .thumb-vault { background: radial-gradient(circle at 30% 20%, #f59e0b, #78350f 52%, #090d16 100%); }
+        @keyframes vaultDialSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes vaultAlarmShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+        @keyframes vaultJackpotPulse {
+            0%, 100% { box-shadow: 0 0 18px rgba(245, 185, 66, 0.35); }
+            50% { box-shadow: 0 0 34px rgba(245, 185, 66, 0.78); }
+        }
+        .vault-arena-wrap {
+            background: radial-gradient(circle at 50% 0%, rgba(245, 185, 66, 0.14), rgba(15, 23, 42, 0.96) 65%);
+            border: 1.5px solid rgba(245, 185, 66, 0.28);
+            border-radius: 22px;
+            padding: 20px 18px;
+            margin-bottom: 16px;
+        }
+        .vault-hud-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .vault-ladder {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+        .vault-step-pill {
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            color: var(--text-muted);
+            transition: all 0.2s ease;
+        }
+        .vault-step-pill.is-done {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(16, 185, 129, 0.55);
+            color: #34d399;
+        }
+        .vault-step-pill.is-next {
+            background: rgba(245, 185, 66, 0.18);
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: scale(1.05);
+        }
+        .vault-doors-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+            gap: 14px;
+            max-width: 780px;
+            margin: 0 auto 14px;
+        }
+        .vault-door-btn {
+            position: relative;
+            min-height: 158px;
+            border-radius: 20px;
+            background: linear-gradient(160deg, #1e293b 0%, #0f172a 70%, #090d16 100%);
+            border: 2px solid rgba(245, 185, 66, 0.34);
+            color: #f8fafc;
+            cursor: pointer;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .vault-door-btn:not(:disabled):hover {
+            transform: translateY(-5px) scale(1.02);
+            border-color: var(--accent);
+            box-shadow: 0 18px 34px rgba(0, 0, 0, 0.52), 0 0 22px rgba(245, 185, 66, 0.28);
+        }
+        .vault-door-btn:disabled {
+            cursor: default;
+            opacity: 0.88;
+        }
+        .vault-door-dial {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #1e293b 35%, #090d16 100%);
+            border: 3px solid #f5b942;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            box-shadow: 0 0 14px rgba(245, 185, 66, 0.25);
+        }
+        .vault-door-btn.is-cracking .vault-door-dial {
+            animation: vaultDialSpin 0.45s linear infinite;
+            border-color: #38bdf8;
+        }
+        .vault-door-btn.is-safe {
+            background: linear-gradient(160deg, #064e3b 0%, #0f172a 85%);
+            border-color: #10b981;
+            box-shadow: 0 0 24px rgba(16, 185, 129, 0.35);
+        }
+        .vault-door-btn.is-jackpot {
+            background: linear-gradient(160deg, #78350f 0%, #1e1b18 85%);
+            border-color: #fbbf24;
+            animation: vaultJackpotPulse 1.4s ease-in-out infinite;
+        }
+        .vault-door-btn.is-alarm {
+            background: linear-gradient(160deg, #7f1d1d 0%, #18181b 85%);
+            border-color: #ef4444;
+            box-shadow: 0 0 26px rgba(239, 68, 68, 0.45);
+            animation: vaultAlarmShake 0.42s ease;
+        }
+        .vault-mode-chip {
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .vault-mode-chip.active {
+            background: rgba(245, 185, 66, 0.18);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
 </style>
 </head>
 <body>
@@ -2395,22 +2536,24 @@
                             </div>
                         </div>
 
-                        <div class="game-card" data-game="dice" onclick="switchView('dice')">
-                            <div class="game-thumb thumb-dice">
+                        <div class="game-card" data-game="vault" onclick="switchView('vault')">
+                            <div class="game-thumb thumb-vault">
                                 <span class="game-pill">● NEW</span>
                                 <svg viewBox="0 0 120 120">
-                                    <rect x="24" y="24" width="72" height="72" rx="16" fill="#f8fafc" stroke="#f5b942" stroke-width="3.5"/>
-                                    <circle cx="42" cy="42" r="6" fill="#0f172a"/>
-                                    <circle cx="78" cy="42" r="6" fill="#0f172a"/>
-                                    <circle cx="60" cy="60" r="6" fill="#a855f7"/>
-                                    <circle cx="42" cy="78" r="6" fill="#0f172a"/>
-                                    <circle cx="78" cy="78" r="6" fill="#0f172a"/>
+                                    <rect x="22" y="22" width="76" height="76" rx="18" fill="#111827" stroke="#f5b942" stroke-width="4"/>
+                                    <rect x="30" y="30" width="60" height="60" rx="12" fill="#1e293b" stroke="rgba(245,185,66,0.4)" stroke-width="2"/>
+                                    <circle cx="60" cy="60" r="18" fill="#0f172a" stroke="#f5b942" stroke-width="3.5"/>
+                                    <circle cx="60" cy="60" r="6" fill="#38bdf8"/>
+                                    <line x1="60" y1="38" x2="60" y2="46" stroke="#f5b942" stroke-width="3" stroke-linecap="round"/>
+                                    <line x1="60" y1="74" x2="60" y2="82" stroke="#f5b942" stroke-width="3" stroke-linecap="round"/>
+                                    <line x1="38" y1="60" x2="46" y2="60" stroke="#f5b942" stroke-width="3" stroke-linecap="round"/>
+                                    <line x1="74" y1="60" x2="82" y2="60" stroke="#f5b942" stroke-width="3" stroke-linecap="round"/>
                                 </svg>
                             </div>
                             <div class="game-meta">
                                 <div>
-                                    <h3>Royal Dice</h3>
-                                    <span>0–99 • Множитель</span>
+                                    <h3>Royal Vault</h3>
+                                    <span>Сейф Босса • Взлом x6.5</span>
                                 </div>
                                 <button class="btn btn-gold" style="padding: 7px 11px;">▶</button>
                             </div>
@@ -2555,7 +2698,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
-                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="vault" onclick="switchView('vault')">🔐 Vault</button>
                         <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
@@ -2614,7 +2757,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
-                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="vault" onclick="switchView('vault')">🔐 Vault</button>
                         <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
@@ -2672,7 +2815,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
-                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="vault" onclick="switchView('vault')">🔐 Vault</button>
                         <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
@@ -2733,7 +2876,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
-                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="vault" onclick="switchView('vault')">🔐 Vault</button>
                         <button type="button" class="qgame-btn" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
@@ -2774,8 +2917,8 @@
                 </div>
             </div>
 
-            <!-- 5. ROYAL DICE -->
-            <div id="view-dice" class="view-section">
+            <!-- 5. ROYAL VAULT / СЕЙФ БОССА -->
+            <div id="view-vault" class="view-section">
                 <div class="arena-topbar">
                     <button class="btn btn-dark" onclick="switchView('lobby')">← Назад в лобби</button>
 
@@ -2784,71 +2927,57 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
-                        <button type="button" class="qgame-btn active" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn active" data-qgame="vault" onclick="switchView('vault')">🔐 Vault</button>
                     </div>
 
-                    <div class="history-pills" id="dice-history">
+                    <div class="history-pills" id="vault-history">
                         <span style="font-size: 0.76rem; color: var(--text-muted);">История:</span>
                     </div>
                 </div>
 
                 <div class="game-board">
-                    <div class="dice-stage">
-                        <div class="dice-cube-box" id="dice-cube-box">
-                            <div class="dice-roll-num" id="dice-roll-num">50</div>
-                            <div class="dice-roll-sub" id="dice-roll-sub">0–99 RNG</div>
-                        </div>
-
-                        <div class="table-message" id="dice-status">Выберите направление, порог риска и нажмите «Бросить»</div>
-
-                        <div class="dice-dir-row">
-                            <button type="button" class="dice-dir-btn active" id="dice-dir-under" onclick="setDiceDirection('under')">⬇️ Меньше порога</button>
-                            <button type="button" class="dice-dir-btn" id="dice-dir-over" onclick="setDiceDirection('over')">⬆️ Больше порога</button>
-                        </div>
-
-                        <div class="dice-slider-card">
-                            <div class="dice-slider-top">
-                                <span style="color: var(--text-muted);">Целевой порог:</span>
-                                <span style="color: var(--accent);" id="dice-target-label">Число &lt; 50</span>
-                            </div>
-                            <input type="range" id="dice-target-slider" class="dice-range-input" min="5" max="95" value="50" oninput="updateDiceCalculator()">
-                        </div>
-
-                        <div class="dice-metrics-row">
-                            <div class="dice-metric-box">
-                                <span>Шанс победы</span>
-                                <strong id="dice-chance-val">50.0%</strong>
-                            </div>
-                            <div class="dice-metric-box">
-                                <span>Множитель</span>
-                                <strong id="dice-mult-val" style="color: var(--accent);">1.92x</strong>
-                            </div>
-                            <div class="dice-metric-box">
-                                <span>Возможный выигрыш</span>
-                                <strong id="dice-payout-val" style="color: var(--success);">19 BSK</strong>
+                    <div class="vault-arena-wrap">
+                        <div class="vault-hud-row">
+                            <div class="table-message" id="vault-status" style="margin:0;">Выберите ставку, число сейфов и нажмите «Начать взлом»</div>
+                            <div style="display:flex;gap:14px;align-items:center;font-weight:800;font-size:0.9rem;">
+                                <span>Этап: <strong id="vault-step-lbl" style="color:var(--accent);">0 / 4</strong></span>
+                                <span>Множитель: <strong id="vault-mult-lbl" style="color:var(--success);">1.00x</strong></span>
                             </div>
                         </div>
+
+                        <div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+                            <span style="font-size:0.78rem;color:var(--text-muted);font-weight:700;">Сейфов в ряду:</span>
+                            <button type="button" class="vault-mode-chip" data-vcount="3" onclick="setVaultCount(3, this)">3 сейфа (высокий риск)</button>
+                            <button type="button" class="vault-mode-chip active" data-vcount="4" onclick="setVaultCount(4, this)">4 сейфа (стандарт)</button>
+                            <button type="button" class="vault-mode-chip" data-vcount="5" onclick="setVaultCount(5, this)">5 сейфов (спокойный)</button>
+                        </div>
+
+                        <div class="vault-ladder" id="vault-ladder"></div>
+
+                        <div class="vault-doors-grid" id="vault-doors-grid"></div>
                     </div>
 
                     <div class="controls-bar">
-                        <div class="chips-group" data-bet-group="dice">
+                        <div class="chips-group" data-bet-group="vault">
                             <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Ставка:</span>
-                            <button class="bet-chip active" onclick="pickBet(10, this, 'dice')">10</button>
-                            <button class="bet-chip" onclick="pickBet(25, this, 'dice')">25</button>
-                            <button class="bet-chip" onclick="pickBet(50, this, 'dice')">50</button>
-                            <button class="bet-chip" onclick="pickAllIn(this, 'dice')">MAX</button>
-                            <input type="number" id="custom-bet-dice" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('dice', this.value); updateDiceCalculator()">
-                            <button type="button" class="bet-mod-btn" onclick="modBet('dice', 'half')" title="Половина ставки">/2</button>
-                            <button type="button" class="bet-mod-btn" onclick="modBet('dice', 'double')" title="Удвоить ставку">x2</button>
-                            <button type="button" class="bet-mod-btn" onclick="modBet('dice', 'rebet')" title="Повторить прошлую ставку">Rebet</button>
+                            <button class="bet-chip active" onclick="pickBet(10, this, 'vault')">10</button>
+                            <button class="bet-chip" onclick="pickBet(25, this, 'vault')">25</button>
+                            <button class="bet-chip" onclick="pickBet(50, this, 'vault')">50</button>
+                            <button class="bet-chip" onclick="pickAllIn(this, 'vault')">MAX</button>
+                            <input type="number" id="custom-bet-vault" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('vault', this.value)">
+                            <button type="button" class="bet-mod-btn" onclick="modBet('vault', 'half')" title="Половина ставки">/2</button>
+                            <button type="button" class="bet-mod-btn" onclick="modBet('vault', 'double')" title="Удвоить ставку">x2</button>
+                            <button type="button" class="bet-mod-btn" onclick="modBet('vault', 'rebet')" title="Повторить прошлую ставку">Rebet</button>
                         </div>
 
-                        <button class="btn btn-gold" id="dice-roll-btn" onclick="rollDiceGame()">🎲 Бросить</button>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-gold" id="vault-start-btn" onclick="startVaultGame()">🔐 Начать взлом</button>
+                            <button class="btn btn-green" id="vault-cashout-btn" onclick="cashoutVaultGame()" disabled>💰 Забрать</button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-                        
             <!-- ROYAL HI-LO -->
             <div id="view-hilo" class="view-section">
                 <div class="arena-topbar">
@@ -2959,7 +3088,7 @@
                         <button type="button" class="qgame-btn" data-qgame="roulette" onclick="switchView('roulette')">🎡 Рулетка</button>
                         <button type="button" class="qgame-btn" data-qgame="mines" onclick="switchView('mines')">💎 Mines</button>
                         <button type="button" class="qgame-btn" data-qgame="crash" onclick="switchView('crash')">🚀 Crash</button>
-                        <button type="button" class="qgame-btn" data-qgame="dice" onclick="switchView('dice')">🎲 Dice</button>
+                        <button type="button" class="qgame-btn" data-qgame="vault" onclick="switchView('vault')">🔐 Vault</button>
                         <button type="button" class="qgame-btn active" data-qgame="slots" onclick="switchView('slots')">🎰 Slots</button>
                     </div>
 
@@ -3437,8 +3566,8 @@
         if (l2) l2.textContent = `1 TON = $${liveTonUsd.toFixed(6)} (≈ ${tonInBsk} BSK)`;
         calcDepositCoins();
         recalcWithdraw();
-        ['bj', 'roul', 'mines', 'crash', 'dice', 'slots'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
-        updateDiceCalculator();
+        ['bj', 'roul', 'mines', 'crash', 'vault', 'slots'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        renderVaultStage();
         selectCaseType('starter');
     }
 
@@ -4368,7 +4497,7 @@
             const users = getUsersMap();
             if (users[currentUserEmail]) updateAuthUI(users[currentUserEmail]);
         }
-        updateDiceCalculator();
+        renderVaultStage();
     }
 
     function switchLobbyCategory(cat) {
@@ -4401,7 +4530,7 @@
     function openModal(id) {
         if (id === 'deposit-modal') { updateDepositAddressUI(); calcDepositCoins(); }
         if (id === 'withdraw-modal') recalcWithdraw();
-        ['bj', 'roul', 'mines', 'crash', 'dice', 'slots'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
+        ['bj', 'roul', 'mines', 'crash', 'vault', 'slots'].forEach(g => { const el = document.getElementById('custom-bet-' + g); if (el) el.value = bets[g]; });
         if (id === 'auth-modal') {
             const pInp = document.getElementById('auth-pass');
             const openSvg = document.getElementById('eye-icon-open');
@@ -5075,9 +5204,9 @@
 
     setInterval(syncFromBackend, 15000);
 
-    const bets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10, slots: 10 };
-    const armedMax = { bj: false, roul: false, mines: false, crash: false, dice: false, slots: false };
-    let maxArmTimer = { bj: null, roul: null, mines: null, crash: null, dice: null, slots: null };
+    const bets = { bj: 10, roul: 10, mines: 10, crash: 10, vault: 10, slots: 10 };
+    const armedMax = { bj: false, roul: false, mines: false, crash: false, vault: false, slots: false };
+    let maxArmTimer = { bj: null, roul: null, mines: null, crash: null, vault: null, slots: null };
 
     function resetMaxArm(game) {
         armedMax[game] = false;
@@ -5097,10 +5226,10 @@
         if (inp) inp.value = cleanVal;
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
         el.classList.add('active');
-        if (game === 'dice') updateDiceCalculator();
+        if (game === 'dice') renderVaultStage();
     }
 
-    const lastPlayedBets = { bj: 10, roul: 10, mines: 10, crash: 10, dice: 10, slots: 10 };
+    const lastPlayedBets = { bj: 10, roul: 10, mines: 10, crash: 10, vault: 10, slots: 10 };
 
     function rememberLastBet(game, amt) {
         const clean = Math.max(1, Math.floor(Number(amt) || 0));
@@ -5121,7 +5250,7 @@
         const inp = document.getElementById('custom-bet-' + game);
         if (inp) inp.value = next;
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
-        if (game === 'dice') updateDiceCalculator();
+        if (game === 'dice') renderVaultStage();
     }
 
     function getBetHistoryKey() {
@@ -5364,7 +5493,7 @@
         if (!Number.isFinite(num) || num <= 0) return;
         bets[game] = Math.min(MAX_CLIENT_BALANCE, num);
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
-        if (game === 'dice') updateDiceCalculator();
+        if (game === 'dice') renderVaultStage();
     }
 
     function pickAllIn(el, game) {
@@ -5385,7 +5514,7 @@
         if (inp) inp.value = state.balance;
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
         el.classList.add('active');
-        if (game === 'dice') updateDiceCalculator();
+        if (game === 'dice') renderVaultStage();
     }
 
     function pushHist(containerId, type, label) {
@@ -6068,115 +6197,276 @@
     }
 
     // --- 5. ROYAL DICE ---
-    let diceDirection = 'under';
-    let diceSpinning = false;
+    // --- 5. ROYAL VAULT / СЕЙФ БОССА ---
+    const VAULT_BASE_MULTS = [1.30, 1.80, 2.50, 3.80, 6.50];
+    let vaultCount = 4;
+    let vaultActive = false;
+    let vaultBusy = false;
+    let vaultStep = 0;
+    let vaultMult = 1.0;
+    let vaultStake = 10;
+    let vaultStepMults = [1.30, 1.80, 2.50, 3.80];
 
-    function getDiceMetrics(direction, target) {
-        const cleanTarget = Math.max(5, Math.min(95, Math.floor(Number(target) || 50)));
-        const winCount = direction === 'over' ? (99 - cleanTarget) : cleanTarget;
-        const clampedWins = Math.max(1, Math.min(95, winCount));
-        const chancePct = Number(clampedWins.toFixed(1));
-        const mult = Number(Math.max(1.02, Math.min(95.0, (96.0 / clampedWins))).toFixed(2));
-        return { cleanTarget, chancePct, mult };
+    function getVaultScale(cnt) {
+        return cnt === 3 ? 1.18 : (cnt === 5 ? 0.88 : 1.00);
     }
 
-    function setDiceDirection(dir) {
-        diceDirection = dir === 'over' ? 'over' : 'under';
-        playTone(490, 0.03, 'sine', 0.05);
-        document.getElementById('dice-dir-under').classList.toggle('active', diceDirection === 'under');
-        document.getElementById('dice-dir-over').classList.toggle('active', diceDirection === 'over');
-        updateDiceCalculator();
+    function computeVaultLadder(cnt) {
+        const sc = getVaultScale(cnt);
+        return VAULT_BASE_MULTS.slice(0, cnt).map(m => Number((m * sc).toFixed(2)));
     }
 
-    function updateDiceCalculator() {
-        const slider = document.getElementById('dice-target-slider');
-        if (!slider) return;
-        const { cleanTarget, chancePct, mult } = getDiceMetrics(diceDirection, slider.value);
-        const stake = Math.max(1, Math.floor(Number(bets.dice) || 10));
-        const estPayout = Math.floor(stake * mult);
+    function setVaultCount(cnt, btnEl) {
+        if (vaultActive || vaultBusy) return;
+        if (![3, 4, 5].includes(cnt)) return;
+        vaultCount = cnt;
+        vaultStepMults = computeVaultLadder(cnt);
+        document.querySelectorAll('.vault-mode-chip').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        playTone(500, 0.03, 'sine', 0.05);
+        renderVaultStage();
+    }
 
-        const lbl = document.getElementById('dice-target-label');
-        const chEl = document.getElementById('dice-chance-val');
-        const mEl = document.getElementById('dice-mult-val');
-        const pEl = document.getElementById('dice-payout-val');
+    function renderVaultLadder() {
+        const lad = document.getElementById('vault-ladder');
+        if (!lad) return;
+        lad.innerHTML = vaultStepMults.map((m, idx) => {
+            let cls = 'vault-step-pill';
+            if (idx < vaultStep) cls += ' is-done';
+            else if (vaultActive && idx === vaultStep) cls += ' is-next';
+            return `<span class="${cls}">Этап ${idx + 1}: ${m.toFixed(2)}x</span>`;
+        }).join('');
+    }
 
-        if (lbl) {
-            lbl.textContent = diceDirection === 'over'
-                ? `Выпадет > ${cleanTarget} (до 99)`
-                : `Выпадет < ${cleanTarget} (от 0)`;
+    function renderVaultStage(revealInfo = null) {
+        renderVaultLadder();
+        const stepLbl = document.getElementById('vault-step-lbl');
+        const multLbl = document.getElementById('vault-mult-lbl');
+        if (stepLbl) stepLbl.textContent = `${vaultStep} / ${vaultStepMults.length}`;
+        if (multLbl) multLbl.textContent = `${vaultMult.toFixed(2)}x`;
+
+        const grid = document.getElementById('vault-doors-grid');
+        if (!grid) return;
+        const nextMult = vaultStepMults[Math.min(vaultStep, vaultStepMults.length - 1)] || 1.30;
+        const frag = document.createDocumentFragment();
+
+        for (let i = 0; i < vaultCount; i++) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'vault-door-btn';
+            btn.id = `vault-door-${i}`;
+            btn.disabled = !(vaultActive && !vaultBusy);
+
+            let dialIcon = '🔒';
+            let titleTxt = `Сейф #${i + 1}`;
+            let subTxt = vaultActive ? `Вскрыть (${nextMult.toFixed(2)}x)` : 'Ожидание взлома';
+
+            if (revealInfo) {
+                if (i === revealInfo.alarmCell) {
+                    btn.classList.add('is-alarm');
+                    dialIcon = '🚨';
+                    titleTxt = 'СИГНАЛИЗАЦИЯ';
+                    subTxt = 'Ловушка сработала';
+                } else if (i === revealInfo.picked && revealInfo.jackpot) {
+                    btn.classList.add('is-jackpot');
+                    dialIcon = '👑';
+                    titleTxt = 'ДЖЕКПОТ СЕЙФА!';
+                    subTxt = `+0.75x бонус (${vaultMult.toFixed(2)}x)`;
+                } else if (i === revealInfo.picked && !revealInfo.alarm) {
+                    btn.classList.add('is-safe');
+                    dialIcon = '💎';
+                    titleTxt = 'СЕЙФ ВСКРЫТ';
+                    subTxt = `Множитель ${vaultMult.toFixed(2)}x`;
+                } else if (i === revealInfo.jackpotCell) {
+                    dialIcon = '✨';
+                    titleTxt = `Сейф #${i + 1}`;
+                    subTxt = 'Бонусный сейф';
+                }
+            }
+
+            btn.innerHTML = `
+                <div class="vault-door-dial">${dialIcon}</div>
+                <strong style="font-size:0.95rem;letter-spacing:0.01em;">${titleTxt}</strong>
+                <span style="font-size:0.74rem;color:#cbd5e1;">${subTxt}</span>
+            `;
+            btn.onclick = () => pickVaultDoor(i);
+            frag.appendChild(btn);
         }
-        if (chEl) chEl.textContent = `${chancePct.toFixed(1)}%`;
-        if (mEl) mEl.textContent = `${mult.toFixed(2)}x`;
-        if (pEl) pEl.textContent = `${estPayout} BSK`;
+        grid.replaceChildren(frag);
     }
 
-    async function rollDiceGame() {
-        if (diceSpinning) return;
-        const stake = Math.floor(Number(bets.dice) || 0);
-        if (stake <= 0) return;
+    async function startVaultGame() {
+        if (vaultActive || vaultBusy) return;
+        const stake = Math.max(1, Math.floor(Number(bets.vault) || 10));
         if (state.balance < stake) {
-            document.getElementById('dice-status').textContent = 'Недостаточно BSK для ставки';
+            document.getElementById('vault-status').textContent = `Недостаточно BSK (нужно ${stake} BSK)`;
             return;
         }
 
-        const slider = document.getElementById('dice-target-slider');
-        const targetVal = slider ? Math.max(5, Math.min(95, parseInt(slider.value, 10) || 50)) : 50;
+        vaultBusy = true;
+        const startBtn = document.getElementById('vault-start-btn');
+        const cashBtn = document.getElementById('vault-cashout-btn');
+        if (startBtn) startBtn.disabled = true;
+        if (cashBtn) cashBtn.disabled = true;
 
-        diceSpinning = true;
-        const btn = document.getElementById('dice-roll-btn');
-        const cube = document.getElementById('dice-cube-box');
-        const numEl = document.getElementById('dice-roll-num');
-        const subEl = document.getElementById('dice-roll-sub');
-        btn.disabled = true;
-        if (cube) cube.classList.remove('win-glow', 'lose-glow');
-        if (subEl) subEl.textContent = 'ROLLING...';
-        document.getElementById('dice-status').textContent = 'Бросаем кости...';
-        playTone(430, 0.04, 'triangle', 0.06);
-
-        let animInterval = null;
         try {
-            const reqPromise = apiPost('/api/games/dice', {
+            const resp = await apiPost('/api/games/vault/start', {
                 playerId: getCurrentPlayerIdentity(),
                 bet: stake,
-                direction: diceDirection,
-                target: targetVal
+                vaultCount: vaultCount
             });
+            vaultActive = true;
+            vaultStake = stake;
+            vaultStep = 0;
+            vaultMult = 1.0;
+            if (Array.isArray(resp.stepMults) && resp.stepMults.length) {
+                vaultStepMults = resp.stepMults.map(Number);
+            } else {
+                vaultStepMults = computeVaultLadder(vaultCount);
+            }
+            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            else state.balance = Math.max(0, state.balance - stake);
+            state.rounds = (Number(state.rounds) || 0) + 1;
+            rememberLastBet('vault', stake);
+            syncUI();
+            renderVaultStage(null);
+            playTone(460, 0.05, 'triangle', 0.07);
+            document.getElementById('vault-status').textContent = `Взлом начат! Выберите 1 из ${vaultCount} сейфов (в одном — сигнализация)`;
+        } catch (err) {
+            vaultActive = false;
+            if (startBtn) startBtn.disabled = false;
+            document.getElementById('vault-status').textContent = err?.message || 'Ошибка запуска Сейфа';
+        } finally {
+            vaultBusy = false;
+            renderVaultStage(null);
+        }
+    }
 
-            animInterval = setInterval(() => {
-                if (numEl) numEl.textContent = String(Math.floor(Math.random() * 100)).padStart(2, '0');
-            }, 45);
+    async function pickVaultDoor(cellIdx) {
+        if (!vaultActive || vaultBusy) return;
+        vaultBusy = true;
+
+        const doorEl = document.getElementById(`vault-door-${cellIdx}`);
+        if (doorEl) doorEl.classList.add('is-cracking');
+        document.querySelectorAll('.vault-door-btn').forEach(b => { b.disabled = true; });
+        document.getElementById('vault-status').textContent = `Подбираем код к Сейфу #${cellIdx + 1}...`;
+
+        // Suspense ticking sound while cracking the safe
+        playTone(580, 0.03, 'sine', 0.05);
+        setTimeout(() => playTone(660, 0.03, 'sine', 0.05), 110);
+        setTimeout(() => playTone(740, 0.03, 'sine', 0.05), 220);
+
+        try {
+            const reqPromise = apiPost('/api/games/vault/pick', {
+                playerId: getCurrentPlayerIdentity(),
+                cell: cellIdx
+            });
 
             const [resp] = await Promise.all([
                 reqPromise,
                 new Promise(r => setTimeout(r, 340))
             ]);
 
-            clearInterval(animInterval);
-            const rolled = Number(resp.rolled ?? 0);
-            if (numEl) numEl.textContent = String(rolled).padStart(2, '0');
-            if (subEl) subEl.textContent = `TARGET ${diceDirection === 'over' ? '>' : '<'} ${targetVal}`;
+            if (typeof resp.balance === 'number') state.balance = resp.balance;
 
-            rememberLastBet('dice', stake);
-            if (resp.won) {
-                if (cube) cube.classList.add('win-glow');
-                document.getElementById('dice-status').textContent = `Выпало ${rolled}! Победа +${resp.payout} BSK (${Number(resp.mult).toFixed(2)}x)`;
-                pushHist('dice-history', 'win', `+${resp.delta}`);
-                recordBetHistory('Royal Dice', stake, `${Number(resp.mult).toFixed(2)}x`, resp.delta);
+            if (resp.alarm) {
+                vaultActive = false;
+                syncUI();
+                renderVaultStage({
+                    alarm: true,
+                    picked: cellIdx,
+                    alarmCell: Number(resp.alarmCell),
+                    jackpotCell: Number(resp.jackpotCell)
+                });
+                document.getElementById('vault-start-btn').disabled = false;
+                document.getElementById('vault-cashout-btn').disabled = true;
+                document.getElementById('vault-status').textContent = `🚨 Тревога в Сейфе #${cellIdx + 1}! Серия обнулена (-${vaultStake} BSK)`;
+                pushHist('vault-history', 'lose', `-${vaultStake}`);
+                recordBetHistory('Royal Vault', vaultStake, '0.00x', -vaultStake);
+                playLoseSound();
+                return;
+            }
+
+            vaultStep = Number(resp.step) || (vaultStep + 1);
+            vaultMult = Number(resp.mult) || vaultMult;
+            const payout = Number(resp.payout) || Math.round(vaultStake * vaultMult);
+
+            if (resp.finishedAll) {
+                vaultActive = false;
+                state.wins = (Number(state.wins) || 0) + 1;
+                syncUI();
+                renderVaultStage({
+                    alarm: false,
+                    jackpot: Boolean(resp.jackpot),
+                    picked: cellIdx,
+                    alarmCell: Number(resp.alarmCell),
+                    jackpotCell: Number(resp.jackpotCell)
+                });
+                document.getElementById('vault-start-btn').disabled = false;
+                document.getElementById('vault-cashout-btn').disabled = true;
+                document.getElementById('vault-status').textContent = `👑 Все сейфы взломаны! Вынос +${payout} BSK (${vaultMult.toFixed(2)}x)`;
+                pushHist('vault-history', 'win', `+${payout - vaultStake}`);
+                recordBetHistory('Royal Vault', vaultStake, `${vaultMult.toFixed(2)}x`, payout - vaultStake);
                 playWinSound();
             } else {
-                if (cube) cube.classList.add('lose-glow');
-                document.getElementById('dice-status').textContent = `Выпало ${rolled}. Проигрыш ${resp.delta} BSK`;
-                pushHist('dice-history', 'lose', `${resp.delta}`);
-                recordBetHistory('Royal Dice', stake, '0.00x', resp.delta);
-                playLoseSound();
+                syncUI();
+                renderVaultStage({
+                    alarm: false,
+                    jackpot: Boolean(resp.jackpot),
+                    picked: cellIdx,
+                    alarmCell: Number(resp.alarmCell),
+                    jackpotCell: Number(resp.jackpotCell)
+                });
+                const cashBtn = document.getElementById('vault-cashout-btn');
+                if (cashBtn) {
+                    cashBtn.disabled = false;
+                    cashBtn.textContent = `💰 Забрать (${payout} BSK)`;
+                }
+                const bonusNote = resp.jackpot ? ' 👑 ДЖЕКПОТ +0.75x!' : '';
+                document.getElementById('vault-status').textContent = `✅ Сейф вскрыт!${bonusNote} В банке ${payout} BSK (${vaultMult.toFixed(2)}x) — забирайте или вскрывайте дальше!`;
+                playTone(760, 0.06, 'triangle', 0.08);
+                setTimeout(() => {
+                    if (vaultActive && !vaultBusy) renderVaultStage(null);
+                }, 850);
             }
         } catch (err) {
-            clearInterval(animInterval);
-            if (subEl) subEl.textContent = '0–99 RNG';
-            document.getElementById('dice-status').textContent = err.message || 'Ошибка броска';
+            document.getElementById('vault-status').textContent = err?.message || 'Ошибка взлома сейфа';
+            if (vaultActive) renderVaultStage(null);
         } finally {
-            diceSpinning = false;
-            btn.disabled = false;
+            vaultBusy = false;
+        }
+    }
+
+    async function cashoutVaultGame() {
+        if (!vaultActive || vaultBusy || vaultStep <= 0) return;
+        vaultBusy = true;
+        try {
+            const resp = await apiPost('/api/games/vault/cashout', {
+                playerId: getCurrentPlayerIdentity()
+            });
+            const payout = Number(resp.payout) || Math.round(vaultStake * vaultMult);
+            const finalMult = Number(resp.mult) || vaultMult;
+            const delta = payout - vaultStake;
+            vaultActive = false;
+            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            else state.balance += payout;
+            state.wins = (Number(state.wins) || 0) + 1;
+            syncUI();
+            renderVaultStage(null);
+            document.getElementById('vault-start-btn').disabled = false;
+            const cashBtn = document.getElementById('vault-cashout-btn');
+            if (cashBtn) {
+                cashBtn.disabled = true;
+                cashBtn.textContent = '💰 Забрать';
+            }
+            document.getElementById('vault-status').textContent = `💰 Вынесено из Сейфа +${payout} BSK на ${finalMult.toFixed(2)}x!`;
+            pushHist('vault-history', 'win', `+${delta}`);
+            recordBetHistory('Royal Vault', vaultStake, `${finalMult.toFixed(2)}x`, delta);
+            playWinSound();
+        } catch (err) {
+            document.getElementById('vault-status').textContent = err?.message || 'Ошибка вывода выигрыша';
+        } finally {
+            vaultBusy = false;
         }
     }
 
@@ -7027,7 +7317,7 @@
         renderRoulStrip();
         applyWheelPocket(0);
         drawCrashGraph(1.0, false);
-        updateDiceCalculator();
+        renderVaultStage();
         updateTonLabels();
         updateSettingsButtons();
         fetchLiveTonPrice();

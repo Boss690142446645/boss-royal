@@ -1024,6 +1024,8 @@ def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl
 
 _TOWER_GAMES: dict[str, dict] = {}
 TOWER_MULTS = [1.25, 1.65, 2.20, 2.95, 4.00, 5.50, 7.80, 11.50]
+_VAULT_GAMES: dict[str, dict] = {}
+VAULT_STEP_MULTS = [1.30, 1.80, 2.50, 3.80, 6.50]
 
 def _push_live_event(st: dict, nick: str, game: str, text_ru: str, win_bsk: int) -> None:
     feed = st.setdefault("liveFeed", [])
@@ -1944,282 +1946,120 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "balance": pl["balance"],
             }
 
-        if path == "/api/games/dice":
+        if path == "/api/games/vault/start":
             bet = int(body.get("bet") or 0)
-            direction = str(body.get("direction") or "under")
-            target = int(body.get("target") or 50)
-            if bet <= 0 or bet > MAX_BALANCE:
-                return 400, {"ok": False, "error": "Некорректная ставка."}
-            if direction not in ("under", "over"):
-                return 400, {"ok": False, "error": "Некорректное направление броска."}
-            if target < 5 or target > 95:
-                return 400, {"ok": False, "error": "Порог должен быть в диапазоне от 5 до 95."}
-            if int(pl.get("balance", 0)) < bet:
-                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
-
-            pl["balance"] = int(pl.get("balance", 0)) - bet
-            pl["rounds"] = int(pl.get("rounds", 0)) + 1
-
-            win_count = (99 - target) if direction == "over" else target
-            clamped_wins = max(1, min(95, win_count))
-            mult = round(max(1.02, min(95.0, 96.0 / clamped_wins)), 2)
-
-            rolled = random.randint(0, 99)
-            won = (rolled > target) if direction == "over" else (rolled < target)
-            payout = int(math.floor(bet * mult)) if won else 0
-
-            if won:
-                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
-                pl["wins"] = int(pl.get("wins", 0)) + 1
-                _push_live_event(st, pl.get("nick"), "Dice", f"выбил {rolled} и выиграл +{payout} BSK ({mult:.2f}x) в Royal Dice", payout)
-
-            if pl.get("email") and pl["email"] in st.get("users", {}):
-                u = st["users"][pl["email"]]
-                u["balance"] = pl["balance"]
-                u["rounds"] = pl["rounds"]
-                u["wins"] = pl["wins"]
-
-            save_state(st)
-            return 200, {
-                "ok": True,
-                "rolled": rolled,
-                "won": won,
-                "mult": mult,
-                "payout": payout,
-                "delta": payout - bet,
-                "balance": pl["balance"],
-            }
-
-        if path == "/api/games/cases/open":
-            case_id = str(body.get("caseId") or "").strip().lower()
-            case_defs = {
-                "starter": {
-                    "name": "Starter Case",
-                    "price": 50,
-                    "items": [
-                        {"label": "15 BSK", "bsk": 15, "rarity": "common", "weight": 46},
-                        {"label": "35 BSK", "bsk": 35, "rarity": "common", "weight": 29},
-                        {"label": "60 BSK", "bsk": 60, "rarity": "rare", "weight": 15},
-                        {"label": "120 BSK", "bsk": 120, "rarity": "epic", "weight": 7},
-                        {"label": "250 BSK", "bsk": 250, "rarity": "legendary", "weight": 2.4},
-                        {"label": "500 BSK", "bsk": 500, "rarity": "mythic", "weight": 0.6},
-                    ],
-                },
-                "vip": {
-                    "name": "Royal VIP Case",
-                    "price": 250,
-                    "items": [
-                        {"label": "100 BSK", "bsk": 100, "rarity": "common", "weight": 50},
-                        {"label": "200 BSK", "bsk": 200, "rarity": "common", "weight": 28},
-                        {"label": "350 BSK", "bsk": 350, "rarity": "rare", "weight": 14},
-                        {"label": "600 BSK", "bsk": 600, "rarity": "epic", "weight": 5.5},
-                        {"label": "1 200 BSK", "bsk": 1200, "rarity": "legendary", "weight": 2.0},
-                        {"label": "2 500 BSK", "bsk": 2500, "rarity": "mythic", "weight": 0.5},
-                    ],
-                },
-                "jackpot": {
-                    "name": "Boss Jackpot",
-                    "price": 1000,
-                    "items": [
-                        {"label": "400 BSK", "bsk": 400, "rarity": "common", "weight": 54},
-                        {"label": "800 BSK", "bsk": 800, "rarity": "common", "weight": 27},
-                        {"label": "1 500 BSK", "bsk": 1500, "rarity": "rare", "weight": 12},
-                        {"label": "3 000 BSK", "bsk": 3000, "rarity": "epic", "weight": 4.8},
-                        {"label": "6 000 BSK", "bsk": 6000, "rarity": "legendary", "weight": 1.7},
-                        {"label": "15 000 BSK", "bsk": 15000, "rarity": "mythic", "weight": 0.5},
-                    ],
-                },
-                "legend": {
-                    "name": "Royal Legend / Boss Vault",
-                    "price": 2500,
-                    "items": [
-                        {"label": "1 000 BSK", "bsk": 1000, "rarity": "common", "weight": 36},
-                        {"label": "1 800 BSK", "bsk": 1800, "rarity": "common", "weight": 26},
-                        {"label": "3 200 BSK", "bsk": 3200, "rarity": "rare", "weight": 18},
-                        {"label": "5 500 BSK", "bsk": 5500, "rarity": "epic", "weight": 12},
-                        {"label": "12 000 BSK", "bsk": 12000, "rarity": "legendary", "weight": 6},
-                        {"label": "35 000 BSK", "bsk": 35000, "rarity": "mythic", "weight": 2},
-                    ],
-                },
-                "mythic": {
-                    "name": "Boss Overload / Mythic Case",
-                    "price": 7500,
-                    "items": [
-                        {"label": "3 000 BSK", "bsk": 3000, "rarity": "common", "weight": 35},
-                        {"label": "5 500 BSK", "bsk": 5500, "rarity": "rare", "weight": 27},
-                        {"label": "9 500 BSK", "bsk": 9500, "rarity": "epic", "weight": 19},
-                        {"label": "18 000 BSK", "bsk": 18000, "rarity": "legendary", "weight": 12},
-                        {"label": "42 000 BSK", "bsk": 42000, "rarity": "mythic", "weight": 5.5},
-                        {"label": "95 000 BSK", "bsk": 95000, "rarity": "mythic", "weight": 1.5},
-                    ],
-                },
-            }
-            cfg = case_defs.get(case_id)
-            if not cfg:
-                return 400, {"ok": False, "error": "Неизвестный кейс."}
-
-            raw_count = body.get("count", 1)
-            try:
-                count = int(raw_count)
-            except (TypeError, ValueError):
-                count = 1
-            if count < 1 or count > 5:
-                return 400, {"ok": False, "error": "Открыть за раз можно от 1 до 5 кейсов."}
-
-            price = int(cfg["price"])
-            total_cost = price * count
-            if int(pl.get("balance", 0)) < total_cost:
-                return 400, {"ok": False, "error": f"Недостаточно BSK для открытия {count} кейс(ов) ({total_cost} BSK)."}
-
-            total_w = sum(it["weight"] for it in cfg["items"])
-            rolls = []
-            for _ in range(count):
-                roll = random.uniform(0, total_w)
-                acc = 0.0
-                won_idx = 0
-                for idx, it in enumerate(cfg["items"]):
-                    acc += float(it["weight"])
-                    if roll <= acc:
-                        won_idx = idx
-                        break
-                won_item = cfg["items"][won_idx]
-                rolls.append({
-                    "wonIndex": won_idx,
-                    "wonItem": won_item,
-                    "payout": int(won_item["bsk"]),
-                })
-
-            total_payout = sum(r["payout"] for r in rolls)
-            first_roll = rolls[0]
-            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) - total_cost + total_payout))
-            pl["rounds"] = int(pl.get("rounds") or 0) + count
-            if total_payout >= total_cost:
-                pl["wins"] = int(pl.get("wins") or 0) + 1
-            pl["lastActive"] = int(_now())
-            if user_obj is not None:
-                user_obj["balance"] = pl["balance"]
-                user_obj["rounds"] = pl["rounds"]
-                user_obj["wins"] = pl["wins"]
-
-            for r in rolls:
-                if r["payout"] >= 500:
-                    _push_live_event(
-                        st,
-                        _sanitize_public_nick(pl.get("nick")),
-                        cfg["name"],
-                        f"выбил {r['wonItem']['label']} в {cfg['name']}!",
-                        r["payout"],
-                    )
-
-            save_state(st)
-            return 200, {
-                "ok": True,
-                "caseId": case_id,
-                "caseName": cfg["name"],
-                "count": count,
-                "price": price,
-                "totalCost": total_cost,
-                "wonIndex": first_roll["wonIndex"],
-                "wonItem": first_roll["wonItem"],
-                "payout": first_roll["payout"],
-                "totalPayout": total_payout,
-                "delta": total_payout - total_cost,
-                "results": rolls,
-                "balance": pl["balance"],
-            }
-
-
-        if path == "/api/games/tower/start":
-            bet = int(body.get("bet") or 0)
+            vault_count = int(body.get("vaultCount") or 4)
+            if vault_count not in (3, 4, 5):
+                vault_count = 4
             if bet < 1 or bet > MAX_BALANCE:
                 return 400, {"ok": False, "error": "Некорректная ставка."}
             if int(pl.get("balance", 0)) < bet:
                 return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
             pl["balance"] = max(0, int(pl.get("balance", 0)) - bet)
             pl["rounds"] = int(pl.get("rounds") or 0) + 1
             pl["lastActive"] = int(_now())
             if session_user:
                 session_user["balance"] = pl["balance"]
                 session_user["rounds"] = pl["rounds"]
-            floors = [{"trap": random.randint(0, 2)} for _ in range(len(TOWER_MULTS))]
-            _TOWER_GAMES[player_id] = {
+
+            # Risk factor scales multiplier curve smoothly for 3 / 4 / 5 safes
+            risk_scale = {3: 1.18, 4: 1.00, 5: 0.88}[vault_count]
+            step_mults = [round(m * risk_scale, 2) for m in VAULT_STEP_MULTS[:vault_count]]
+
+            _VAULT_GAMES[player_id] = {
                 "bet": bet,
-                "floor": 0,
+                "vaultCount": vault_count,
+                "step": 0,
                 "mult": 1.0,
-                "floors": floors,
+                "stepMults": step_mults,
+                "opened": [],
             }
             save_state(st)
             return 200, {
                 "ok": True,
                 "bet": bet,
-                "floor": 0,
-                "maxFloors": len(TOWER_MULTS),
+                "vaultCount": vault_count,
+                "step": 0,
+                "maxSteps": len(step_mults),
                 "mult": 1.0,
-                "nextMult": TOWER_MULTS[0],
+                "stepMults": step_mults,
                 "balance": pl["balance"],
             }
 
-        if path == "/api/games/tower/step":
-            tg = _TOWER_GAMES.get(player_id)
-            if not tg:
-                return 400, {"ok": False, "error": "Активный раунд Башни не найден."}
-            col = int(body.get("col") if body.get("col") is not None else -1)
-            if col not in (0, 1, 2):
-                return 400, {"ok": False, "error": "Неверная ячейка этажа."}
-            cur_floor = int(tg["floor"])
-            floors = tg["floors"]
-            if cur_floor < 0 or cur_floor >= len(floors):
-                _TOWER_GAMES.pop(player_id, None)
-                return 400, {"ok": False, "error": "Этаж завершён."}
-            trap_col = int(floors[cur_floor]["trap"])
-            bet = int(tg["bet"])
-            if col == trap_col:
-                _TOWER_GAMES.pop(player_id, None)
+        if path == "/api/games/vault/pick":
+            vg = _VAULT_GAMES.get(player_id)
+            if not vg:
+                return 400, {"ok": False, "error": "Активный взлом сейфа не найден. Начните раунд."}
+            v_count = int(vg["vaultCount"])
+            cell_idx = int(body.get("cell") if body.get("cell") is not None else -1)
+            if cell_idx < 0 or cell_idx >= v_count:
+                return 400, {"ok": False, "error": "Неверная ячейка сейфа."}
+
+            bet = int(vg["bet"])
+            step_mults = vg["stepMults"]
+            cur_step = int(vg["step"])
+
+            # Fresh secret alarm cell & jackpot cell for this stage
+            alarm_cell = random.randint(0, v_count - 1)
+            jackpot_candidates = [i for i in range(v_count) if i != alarm_cell]
+            jackpot_cell = random.choice(jackpot_candidates) if jackpot_candidates else -1
+
+            if cell_idx == alarm_cell:
+                _VAULT_GAMES.pop(player_id, None)
                 save_state(st)
                 return 200, {
                     "ok": True,
-                    "boom": True,
-                    "trap": trap_col,
-                    "floor": cur_floor,
+                    "alarm": True,
+                    "picked": cell_idx,
+                    "alarmCell": alarm_cell,
+                    "jackpotCell": jackpot_cell,
+                    "step": cur_step,
                     "delta": -bet,
                     "balance": pl["balance"],
                 }
-            new_floor = cur_floor + 1
-            new_mult = TOWER_MULTS[new_floor - 1]
-            tg["floor"] = new_floor
-            tg["mult"] = new_mult
+
+            new_step = cur_step + 1
+            base_mult = float(step_mults[min(new_step - 1, len(step_mults) - 1)])
+            is_jackpot_hit = (cell_idx == jackpot_cell and random.random() < 0.35)
+            new_mult = round(base_mult + (0.75 if is_jackpot_hit else 0.0), 2)
+            vg["step"] = new_step
+            vg["mult"] = new_mult
+
             payout = int(round(bet * new_mult))
-            finished_top = new_floor >= len(TOWER_MULTS)
-            if finished_top:
-                _TOWER_GAMES.pop(player_id, None)
+            finished_all = new_step >= len(step_mults)
+            if finished_all:
+                _VAULT_GAMES.pop(player_id, None)
                 pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) + payout))
                 pl["wins"] = int(pl.get("wins") or 0) + 1
                 if session_user:
                     session_user["balance"] = pl["balance"]
                     session_user["wins"] = pl["wins"]
-                _push_live_event(st, pl.get("nick", "Игрок"), "Royal Tower", f"покорил вершину Башни ({new_mult:.2f}x) и забрал +{payout} BSK!", payout)
+                _push_live_event(st, pl.get("nick", "Игрок"), "Royal Vault", f"взломал Сейф Босса ({new_mult:.2f}x) и вынес +{payout} BSK!", payout)
                 save_state(st)
-            next_mult = TOWER_MULTS[new_floor] if not finished_top else new_mult
+
             return 200, {
                 "ok": True,
-                "boom": False,
-                "trap": trap_col,
-                "floor": new_floor,
-                "maxFloors": len(TOWER_MULTS),
+                "alarm": False,
+                "jackpot": is_jackpot_hit,
+                "picked": cell_idx,
+                "alarmCell": alarm_cell,
+                "jackpotCell": jackpot_cell,
+                "step": new_step,
+                "maxSteps": len(step_mults),
                 "mult": new_mult,
-                "nextMult": next_mult,
                 "payout": payout,
                 "delta": payout - bet,
-                "finishedTop": finished_top,
+                "finishedAll": finished_all,
                 "balance": pl["balance"],
             }
 
-        if path == "/api/games/tower/cashout":
-            tg = _TOWER_GAMES.pop(player_id, None)
-            if not tg or int(tg.get("floor", 0)) <= 0:
-                return 400, {"ok": False, "error": "Нечего забирать — пройдите хотя бы 1 этаж."}
-            bet = int(tg["bet"])
-            mult = float(tg["mult"])
+        if path == "/api/games/vault/cashout":
+            vg = _VAULT_GAMES.pop(player_id, None)
+            if not vg or int(vg.get("step", 0)) <= 0:
+                return 400, {"ok": False, "error": "Сначала вскройте хотя бы 1 сейф."}
+            bet = int(vg["bet"])
+            mult = float(vg["mult"])
             payout = int(round(bet * mult))
             pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) + payout))
             pl["wins"] = int(pl.get("wins") or 0) + 1
@@ -2228,7 +2068,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 session_user["balance"] = pl["balance"]
                 session_user["wins"] = pl["wins"]
             if payout >= 200:
-                _push_live_event(st, pl.get("nick", "Игрок"), "Royal Tower", f"забрал +{payout} BSK на {mult:.2f}x в Башне!", payout)
+                _push_live_event(st, pl.get("nick", "Игрок"), "Royal Vault", f"вынес +{payout} BSK на {mult:.2f}x из Сейфа Босса!", payout)
             save_state(st)
             return 200, {
                 "ok": True,
