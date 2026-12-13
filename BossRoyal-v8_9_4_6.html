@@ -3547,9 +3547,15 @@
             const mergedWelcome = typeof resp.welcomeClaimed === 'boolean'
                 ? resp.welcomeClaimed
                 : (isRegister ? false : Boolean(users[email] && users[email].welcomeClaimed));
-            const mergedDep = typeof resp.totalDepositedBsk === 'number'
+            const srvDep = typeof resp.totalDepositedBsk === 'number'
                 ? Math.max(0, Math.floor(resp.totalDepositedBsk))
                 : 0;
+            const localPrevDep = Math.max(
+                0,
+                Math.floor(Number((users[email] && users[email].totalDepositedBsk) || 0) || 0),
+                Math.floor(Number(state.totalDepositedBsk) || 0)
+            );
+            const mergedDep = isRegister ? srvDep : Math.max(srvDep, localPrevDep);
             const mergedRounds = typeof resp.rounds === 'number'
                 ? Math.max(0, Math.floor(resp.rounds))
                 : (isRegister ? 0 : (Number(state.rounds) || 0));

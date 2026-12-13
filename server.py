@@ -1364,6 +1364,16 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "wins": pl["wins"],
                 }
 
+        if path == "/api/sync" and isinstance(body, dict):
+            req_dep = body.get("totalDepositedBsk")
+            if isinstance(req_dep, (int, float)) and req_dep >= 0:
+                dep_val = min(MAX_BALANCE, max(0, int(req_dep)))
+                if dep_val > int(pl.get("totalDepositedBsk", 0)):
+                    pl["totalDepositedBsk"] = dep_val
+                    if session_user is not None:
+                        session_user["totalDepositedBsk"] = max(int(session_user.get("totalDepositedBsk", 0)), dep_val)
+                    save_state(st)
+
         if path == "/api/history/bet":
             if not session_user:
                 return 401, {"ok": False, "error": "Требуется авторизация."}
