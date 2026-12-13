@@ -1947,19 +1947,108 @@
             color: var(--accent);
         }
 
-        .music-playlist-box {
-            padding: 12px 0;
-            border-bottom: 1px solid var(--border-color);
+        .br-playlist-card {
+            max-width: 440px;
+            background: linear-gradient(180deg, rgba(23, 32, 48, 0.98) 0%, rgba(12, 17, 27, 0.99) 100%);
+            border: 1px solid rgba(245, 185, 66, 0.28);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+            border-radius: 18px;
+        }
+        .br-playlist-header {
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        }
+        .br-playlist-title-wrap {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 4px;
         }
-        .music-now-row {
+        .br-playlist-badge {
+            display: inline-block;
+            width: fit-content;
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            text-transform: uppercase;
+            color: #f5b942;
+            background: rgba(245, 185, 66, 0.12);
+            border: 1px solid rgba(245, 185, 66, 0.28);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .br-playlist-hero {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(245, 185, 66, 0.13) 0%, rgba(15, 23, 42, 0.85) 100%);
+            border: 1px solid rgba(245, 185, 66, 0.24);
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            gap: 8px;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .br-playlist-now-meta {
+            min-width: 0;
+            flex: 1;
+        }
+        .br-playlist-now-label {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 2px;
+        }
+        .br-playlist-hero-title {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+        .br-playlist-status {
+            font-size: 0.72rem;
+            color: #f5b942;
+            min-height: 16px;
+            margin-top: 2px;
+        }
+        .br-playlist-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .br-ctrl-btn {
+            padding: 8px 10px;
+            border-radius: 10px;
+        }
+        .br-play-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-weight: 800;
+        }
+        .music-playlist-box.br-playlist-body {
+            padding: 12px 0 2px;
+            border-bottom: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .br-vol-card {
+            padding: 9px 12px;
+            border-radius: 12px;
+            background: rgba(9, 13, 22, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .br-vol-label {
+            color: #cbd5e1;
+            font-size: 0.76rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .br-vol-value {
+            min-width: 38px;
+            text-align: right;
+            color: #f5b942;
             font-size: 0.78rem;
+            font-weight: 800;
         }
         .music-track-title {
             font-weight: 800;
@@ -1968,33 +2057,51 @@
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .music-track-list {
+        .music-track-list.br-track-scroll {
             display: flex;
             flex-direction: column;
-            gap: 5px;
-            max-height: 150px;
+            gap: 6px;
+            max-height: 196px;
             overflow-y: auto;
+            padding-right: 4px;
+        }
+        .music-track-list.br-track-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .music-track-list.br-track-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.55);
+            border-radius: 999px;
+        }
+        .music-track-list.br-track-scroll::-webkit-scrollbar-thumb {
+            background: rgba(245, 185, 66, 0.35);
+            border-radius: 999px;
         }
         .music-track-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            padding: 7px 10px;
-            border-radius: 10px;
-            background: var(--bg-body);
-            border: 1px solid var(--border-color);
-            color: var(--text-muted);
-            font-size: 0.74rem;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 11px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            color: #cbd5e1;
+            font-size: 0.78rem;
             font-weight: 700;
             cursor: pointer;
             text-align: left;
             width: 100%;
+            transition: all 0.15s ease;
+        }
+        .music-track-item:hover {
+            border-color: rgba(245, 185, 66, 0.45);
+            background: rgba(30, 41, 59, 0.85);
+            color: #ffffff;
         }
         .music-track-item.active {
-            border-color: var(--accent);
-            color: var(--text-main);
-            background: rgba(245, 185, 66, 0.12);
+            border-color: #f5b942;
+            color: #f5b942;
+            background: rgba(245, 185, 66, 0.14);
         }
         .music-vol-row {
             display: flex;
@@ -2006,7 +2113,7 @@
         }
         .music-vol-row input[type="range"] {
             flex: 1;
-            accent-color: var(--accent);
+            accent-color: #f5b942;
             cursor: pointer;
         }
     
@@ -2947,9 +3054,9 @@
 
                         <div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
                             <span style="font-size:0.78rem;color:var(--text-muted);font-weight:700;">Сейфов в ряду:</span>
-                            <button type="button" class="vault-mode-chip" data-vcount="3" onclick="setVaultCount(3, this)">3 сейфа (интрига • до 6.20x)</button>
-                            <button type="button" class="vault-mode-chip active" data-vcount="4" onclick="setVaultCount(4, this)">4 сейфа (средний • до 4.50x)</button>
-                            <button type="button" class="vault-mode-chip" data-vcount="5" onclick="setVaultCount(5, this)">5 сейфов (частые шаги • до 2.60x)</button>
+                            <button type="button" class="vault-mode-chip" data-vcount="3" onclick="setVaultCount(3, this)">3 сейфа • до 6.20x</button>
+                            <button type="button" class="vault-mode-chip active" data-vcount="4" onclick="setVaultCount(4, this)">4 сейфа • до 4.50x</button>
+                            <button type="button" class="vault-mode-chip" data-vcount="5" onclick="setVaultCount(5, this)">5 сейфов • до 2.60x</button>
                         </div>
 
                         <div class="vault-ladder" id="vault-ladder"></div>
@@ -3468,31 +3575,33 @@
     </div>
 
     <div class="modal-backdrop" id="playlist-modal">
-        <div class="modal-box">
-            <div class="modal-top">
-                <h3>🎵 Плейлист BOSS ROYAL</h3>
+        <div class="modal-box br-playlist-card">
+            <div class="modal-top br-playlist-header">
+                <div class="br-playlist-title-wrap">
+                    <span class="br-playlist-badge">BOSS ROYAL AUDIO</span>
+                    <h3>🎵 Плейлист BOSS ROYAL</h3>
+                </div>
                 <button class="modal-close" onclick="closeModal('playlist-modal')">&times;</button>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                <span style="font-size:0.84rem;color:var(--text-muted);">Управление фоновой музыкой</span>
-                <div style="display:flex;gap:6px;align-items:center;">
-                    <button class="btn btn-dark" style="padding: 7px 10px;" onclick="prevCasinoTrack()" title="Предыдущий трек">⏮</button>
-                    <button class="btn btn-gold" id="music-btn" onclick="toggleMusic()">🎵 Вкл</button>
-                    <button class="btn btn-dark" style="padding: 7px 10px;" onclick="nextCasinoTrack()" title="Следующий трек">⏭</button>
+            <div class="br-playlist-hero">
+                <div class="br-playlist-now-meta">
+                    <span class="br-playlist-now-label">Сейчас играет</span>
+                    <div class="music-track-title br-playlist-hero-title" id="casino-current-track">1. Фон Казино #1</div>
+                    <div id="casino-audio-status" class="br-playlist-status"></div>
+                </div>
+                <div class="br-playlist-controls">
+                    <button class="btn btn-dark br-ctrl-btn" onclick="prevCasinoTrack()" title="Предыдущий трек">⏮</button>
+                    <button class="btn btn-gold br-play-btn" id="music-btn" onclick="toggleMusic()">🎵 Вкл</button>
+                    <button class="btn btn-dark br-ctrl-btn" onclick="nextCasinoTrack()" title="Следующий трек">⏭</button>
                 </div>
             </div>
-            <div class="music-playlist-box">
-                <div class="music-now-row">
-                    <span style="color: var(--text-muted); font-weight: 700;">Сейчас:</span>
-                    <span class="music-track-title" id="casino-current-track">1. Фон Казино #1</span>
-                </div>
-                <div class="music-vol-row">
-                    <span>🔉 Фон:</span>
+            <div class="music-playlist-box br-playlist-body">
+                <div class="music-vol-row br-vol-card">
+                    <span class="br-vol-label">🔊 Громкость фона</span>
                     <input type="range" id="casino-music-vol" min="0" max="100" value="25" oninput="setCasinoMusicVolume(this.value)">
-                    <span id="casino-music-vol-val">25%</span>
+                    <span class="br-vol-value" id="casino-music-vol-val">25%</span>
                 </div>
-                <div class="music-track-list" id="casino-track-list"></div>
-                <div id="casino-audio-status" style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;"></div>
+                <div class="music-track-list br-track-scroll" id="casino-track-list"></div>
             </div>
         </div>
     </div>
