@@ -1049,11 +1049,14 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
         if bal == 0 and rounds == 0 and dep == 0:
             continue
         lvl = _calc_account_level(dep)
+        wins_cnt = max(0, int(p.get("wins", 0)))
         items.append({
             "nick": _sanitize_public_nick(p.get("nick")),
             "balance": bal,
+            "deposited": dep,
             "level": lvl,
             "rounds": rounds,
+            "wins": wins_cnt,
         })
     items.sort(key=lambda x: (x["balance"], x["level"], x["rounds"]), reverse=True)
     return items[:limit]

@@ -158,18 +158,43 @@
             justify-content: space-between;
         }
 
+        @keyframes lbRowEnter {
+            0% { opacity: 0; transform: translateX(-8px) scale(0.98); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        @keyframes lbGoldPulse {
+            0%, 100% { box-shadow: 0 0 0 rgba(245, 185, 66, 0); }
+            50% { box-shadow: 0 0 14px rgba(245, 185, 66, 0.16); }
+        }
         .top-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
             font-size: 0.72rem;
-            padding: 5px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.04);
+            padding: 6px 7px;
+            margin-bottom: 4px;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            animation: lbRowEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+            transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
         }
-        .top-row:last-child { border-bottom: none; }
+        .top-row:hover {
+            transform: translateX(2px);
+            background: rgba(245, 185, 66, 0.06);
+            border-color: rgba(245, 185, 66, 0.22);
+        }
+        .top-row.is-rank-1 {
+            background: linear-gradient(90deg, rgba(245, 185, 66, 0.14), rgba(16, 185, 129, 0.05));
+            border-color: rgba(245, 185, 66, 0.32);
+            animation: lbRowEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both, lbGoldPulse 2.6s ease-in-out infinite;
+        }
+        .top-row:last-child { margin-bottom: 0; }
         .top-row-name { font-weight: 700; color: var(--text-main); }
-        .top-row-sub { font-size: 0.64rem; color: var(--text-muted); display: block; }
-        .top-row-val { font-weight: 800; color: var(--success); text-align: right; }
+        .top-row-sub { font-size: 0.63rem; color: var(--text-muted); display: block; margin-top: 2px; }
+        .top-row-val { font-weight: 800; color: var(--success); text-align: right; white-space: nowrap; }
+        .top-row-val-sub { display: block; font-size: 0.62rem; font-weight: 600; color: var(--accent); margin-top: 1px; }
 
         .sidebar-license {
             background: linear-gradient(145deg, rgba(245, 185, 66, 0.12), rgba(16, 185, 129, 0.08));
@@ -6591,28 +6616,35 @@
         }
 
         const medals = ['🥇', '🥈', '🥉'];
-        const sideHtml = lastLeaderboardCache.slice(0, 5).map((p, idx) => `
-            <div class="top-row">
+        const formatRow = (p, idx, labelLvlPrefix) => {
+            const bal = Math.max(0, Math.floor(Number(p.balance) || 0));
+            const dep = Math.max(0, Math.floor(Number(p.deposited ?? p.totalDepositedBsk) || 0));
+            const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
+            const lvl = Math.max(1, Math.floor(Number(p.level) || 1));
+            const rankCls = idx === 0 ? ' is-rank-1' : '';
+            const delayStyle = `animation-delay:${Math.min(idx * 45, 240)}ms;`;
+            const extraTag = dep > 0
+                ? `Поп: ${dep.toLocaleString('ru-RU')} BSK`
+                : `Побед: ${wins}`;
+            return `
+            <div class="top-row${rankCls}" style="${delayStyle}">
                 <div>
                     <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(sanitizePublicNick(p.nick))}</span>
-                    <span class="top-row-sub">LVL ${Number(p.level) || 1}</span>
+                    <span class="top-row-sub">${labelLvlPrefix} ${lvl} • ${extraTag}</span>
                 </div>
-                <span class="top-row-val">${Number(p.balance) || 0} BSK</span>
-            </div>
-        `).join('');
+                <span class="top-row-val">
+                    ${bal.toLocaleString('ru-RU')} BSK
+                    <span class="top-row-val-sub">Баланс</span>
+                </span>
+            </div>`;
+        };
 
-        const modHtml = lastLeaderboardCache.map((p, idx) => `
-            <div class="top-row">
-                <div>
-                    <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(sanitizePublicNick(p.nick))}</span>
-                    <span class="top-row-sub">Уровень ${Number(p.level) || 1}</span>
-                </div>
-                <span class="top-row-val">${Number(p.balance) || 0} BSK</span>
-            </div>
-        `).join('');
-
-        if (sideBox) sideBox.innerHTML = sideHtml;
-        if (modBox) modBox.innerHTML = modHtml;
+        if (sideBox) {
+            sideBox.innerHTML = lastLeaderboardCache.slice(0, 5).map((p, idx) => formatRow(p, idx, 'LVL')).join('');
+        }
+        if (modBox) {
+            modBox.innerHTML = lastLeaderboardCache.map((p, idx) => formatRow(p, idx, 'Уровень')).join('');
+        }
     }
 
     function applySiteMaintenanceState(mode, noticeText) {
