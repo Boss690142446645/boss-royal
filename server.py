@@ -2329,6 +2329,82 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "balance": pl["balance"],
             }
 
+        if path == "/api/games/hilo/start":
+            bet = int(body.get("bet") or 0)
+            if bet < 1 or bet > MAX_BET:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+            ranks = [
+                {"label": "2", "val": 2}, {"label": "3", "val": 3}, {"label": "4", "val": 4},
+                {"label": "5", "val": 5}, {"label": "6", "val": 6}, {"label": "7", "val": 7},
+                {"label": "8", "val": 8}, {"label": "9", "val": 9}, {"label": "10", "val": 10},
+                {"label": "J", "val": 11}, {"label": "Q", "val": 12}, {"label": "K", "val": 13}, {"label": "A", "val": 14},
+            ]
+            suits = ["♠", "♥", "♦", "♣"]
+            r = random.choice(ranks)
+            card = {"label": r["label"], "val": r["val"], "suit": random.choice(suits)}
+            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) - bet))
+            pl["rounds"] = int(pl.get("rounds") or 0) + 1
+            pl["hiloSession"] = {"bet": bet, "mult": 1.0, "card": card}
+            pl["lastActive"] = int(_now())
+            if user_obj is not None:
+                user_obj["balance"] = pl["balance"]
+                user_obj["rounds"] = pl["rounds"]
+            save_state(st)
+            return 200, {"ok": True, "card": card, "mult": 1.0, "balance": pl["balance"]}
+
+        if path == "/api/games/hilo/guess":
+            sess = pl.get("hiloSession")
+            if not isinstance(sess, dict) or not sess.get("card"):
+                return 400, {"ok": False, "error": "Нет активного раунда Hi-Lo."}
+            direction = str(body.get("direction") or "").strip().lower()
+            if direction not in ("high", "low"):
+                return 400, {"ok": False, "error": "Укажите направление (high или low)."}
+            ranks = [
+                {"label": "2", "val": 2}, {"label": "3", "val": 3}, {"label": "4", "val": 4},
+                {"label": "5", "val": 5}, {"label": "6", "val": 6}, {"label": "7", "val": 7},
+                {"label": "8", "val": 8}, {"label": "9", "val": 9}, {"label": "10", "val": 10},
+                {"label": "J", "val": 11}, {"label": "Q", "val": 12}, {"label": "K", "val": 13}, {"label": "A", "val": 14},
+            ]
+            suits = ["♠", "♥", "♦", "♣"]
+            prev_val = int(sess["card"]["val"])
+            r = random.choice(ranks)
+            next_card = {"label": r["label"], "val": r["val"], "suit": random.choice(suits)}
+            won_step = (int(next_card["val"]) >= prev_val) if direction == "high" else (int(next_card["val"]) <= prev_val)
+            bet = int(sess.get("bet") or 0)
+            if won_step:
+                new_mult = round(float(sess.get("mult") or 1.0) * 1.35, 2)
+                pl["hiloSession"] = {"bet": bet, "mult": new_mult, "card": next_card}
+                pl["lastActive"] = int(_now())
+                save_state(st)
+                return 200, {"ok": True, "wonStep": True, "card": next_card, "mult": new_mult, "balance": pl["balance"]}
+            pl.pop("hiloSession", None)
+            pl["lastActive"] = int(_now())
+            save_state(st)
+            return 200, {"ok": True, "wonStep": False, "card": next_card, "lost": bet, "balance": pl["balance"]}
+
+        if path == "/api/games/hilo/cashout":
+            sess = pl.get("hiloSession")
+            if not isinstance(sess, dict) or not sess.get("card"):
+                return 400, {"ok": False, "error": "Нет активного раунда Hi-Lo для вывода."}
+            bet = int(sess.get("bet") or 0)
+            mult = float(sess.get("mult") or 1.0)
+            if mult <= 1.0:
+                return 400, {"ok": False, "error": "Сначала угадайте хотя бы один ход."}
+            payout = max(1, int(bet * mult))
+            pl.pop("hiloSession", None)
+            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) + payout))
+            pl["wins"] = int(pl.get("wins") or 0) + 1
+            pl["lastActive"] = int(_now())
+            if user_obj is not None:
+                user_obj["balance"] = pl["balance"]
+                user_obj["wins"] = pl["wins"]
+            if payout >= 500:
+                _push_live_event(st, _sanitize_public_nick(pl.get("nick")), "Royal Hi-Lo", f"забрал {payout} BSK ({mult:.2f}x) в Royal Hi-Lo!", payout)
+            save_state(st)
+            return 200, {"ok": True, "payout": payout, "profit": payout - bet, "mult": mult, "balance": pl["balance"]}
+
         return 404, {"ok": False, "error": "Маршрут не найден."}
 
 

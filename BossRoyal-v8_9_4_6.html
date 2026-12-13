@@ -5027,77 +5027,78 @@
             document.getElementById('hilo-status').textContent = `Недостаточно BSK (нужно ${stake} BSK)`;
             return;
         }
-        hiloActive = true;
-        hiloStake = stake;
-        hiloMult = 1.0;
-        hiloCard = drawHiLoCard();
-        state.balance -= stake;
-        state.rounds = (Number(state.rounds) || 0) + 1;
-        syncUI();
-        renderHiLoCard();
-        setHiLoButtons(true);
-        document.getElementById('hilo-status').textContent = `Карта ${hiloCard.label}${hiloCard.suit} • Выберите «Выше» или «Меньше»`;
         try {
-            await apiPost('/api/sync', {
+            const resp = await apiPost('/api/games/hilo/start', {
                 playerId: getCurrentPlayerIdentity(),
-                balance: state.balance,
-                rounds: state.rounds,
-                wins: state.wins
+                bet: stake
             });
-        } catch {}
+            hiloActive = true;
+            hiloStake = stake;
+            hiloMult = Number(resp.mult) || 1.0;
+            hiloCard = resp.card || drawHiLoCard();
+            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            else state.balance = Math.max(0, state.balance - stake);
+            state.rounds = (Number(state.rounds) || 0) + 1;
+            syncUI();
+            renderHiLoCard();
+            setHiLoButtons(true);
+            document.getElementById('hilo-status').textContent = `Карта ${hiloCard.label}${hiloCard.suit} • Выберите «Выше» или «Меньше»`;
+        } catch (err) {
+            document.getElementById('hilo-status').textContent = err?.message || 'Ошибка старта раунда';
+        }
     }
 
     async function guessHiLo(dir) {
         if (!hiloActive) return;
-        const nextCard = drawHiLoCard();
-        const prevVal = hiloCard.val;
-        hiloCard = nextCard;
-        const wonStep = dir === 'high' ? (nextCard.val >= prevVal) : (nextCard.val <= prevVal);
-        if (wonStep) {
-            hiloMult = Number((hiloMult * 1.35).toFixed(2));
-            renderHiLoCard();
-            setHiLoButtons(true);
-            document.getElementById('hilo-status').textContent = `Угадано! Новая карта ${nextCard.label}${nextCard.suit} • Множитель ${hiloMult.toFixed(2)}x`;
-        } else {
-            hiloActive = false;
-            renderHiLoCard();
-            setHiLoButtons(false);
-            document.getElementById('hilo-status').textContent = `Мимо! Выпала ${nextCard.label}${nextCard.suit} • Потеряно ${hiloStake} BSK`;
-            recordBetHistory('Royal Hi-Lo', hiloStake, `${hiloMult.toFixed(2)}x`, -hiloStake);
-            const hEl = document.getElementById('hilo-history');
-            if (hEl) { const pill = document.createElement('span'); pill.className = 'pill loss'; pill.textContent = `-${hiloStake} BSK`; hEl.prepend(pill); }
-            try {
-                await apiPost('/api/sync', {
-                    playerId: getCurrentPlayerIdentity(),
-                    balance: state.balance,
-                    rounds: state.rounds,
-                    wins: state.wins
-                });
-            } catch {}
+        try {
+            const resp = await apiPost('/api/games/hilo/guess', {
+                playerId: getCurrentPlayerIdentity(),
+                direction: dir
+            });
+            hiloCard = resp.card || drawHiLoCard();
+            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            if (resp.wonStep) {
+                hiloMult = Number(resp.mult) || Number((hiloMult * 1.35).toFixed(2));
+                syncUI();
+                renderHiLoCard();
+                setHiLoButtons(true);
+                document.getElementById('hilo-status').textContent = `Угадано! Новая карта ${hiloCard.label}${hiloCard.suit} • Множитель ${hiloMult.toFixed(2)}x`;
+            } else {
+                hiloActive = false;
+                syncUI();
+                renderHiLoCard();
+                setHiLoButtons(false);
+                document.getElementById('hilo-status').textContent = `Мимо! Выпала ${hiloCard.label}${hiloCard.suit} • Потеряно ${hiloStake} BSK`;
+                recordBetHistory('Royal Hi-Lo', hiloStake, `${hiloMult.toFixed(2)}x`, -hiloStake);
+                const hEl = document.getElementById('hilo-history');
+                if (hEl) { const pill = document.createElement('span'); pill.className = 'pill loss'; pill.textContent = `-${hiloStake} BSK`; hEl.prepend(pill); }
+            }
+        } catch (err) {
+            document.getElementById('hilo-status').textContent = err?.message || 'Ошибка хода';
         }
     }
 
     async function cashoutHiLo() {
         if (!hiloActive || hiloMult <= 1.0) return;
-        const payout = Math.max(1, Math.floor(hiloStake * hiloMult));
-        const profit = payout - hiloStake;
-        hiloActive = false;
-        state.balance += payout;
-        state.wins = (Number(state.wins) || 0) + 1;
-        syncUI();
-        setHiLoButtons(false);
-        document.getElementById('hilo-status').textContent = `Забрано +${payout} BSK на ${hiloMult.toFixed(2)}x!`;
-        recordBetHistory('Royal Hi-Lo', hiloStake, `${hiloMult.toFixed(2)}x`, profit);
+        try {
+            const resp = await apiPost('/api/games/hilo/cashout', {
+                playerId: getCurrentPlayerIdentity()
+            });
+            const payout = Number(resp.payout) || Math.max(1, Math.floor(hiloStake * hiloMult));
+            const profit = typeof resp.profit === 'number' ? Number(resp.profit) : (payout - hiloStake);
+            hiloActive = false;
+            if (typeof resp.balance === 'number') state.balance = resp.balance;
+            else state.balance += payout;
+            state.wins = (Number(state.wins) || 0) + 1;
+            syncUI();
+            setHiLoButtons(false);
+            document.getElementById('hilo-status').textContent = `Забрано +${payout} BSK на ${hiloMult.toFixed(2)}x!`;
+            recordBetHistory('Royal Hi-Lo', hiloStake, `${hiloMult.toFixed(2)}x`, profit);
             const hEl = document.getElementById('hilo-history');
             if (hEl) { const pill = document.createElement('span'); pill.className = 'pill win'; pill.textContent = `+${payout} BSK (${hiloMult.toFixed(2)}x)`; hEl.prepend(pill); }
-        try {
-            await apiPost('/api/sync', {
-                playerId: getCurrentPlayerIdentity(),
-                balance: state.balance,
-                rounds: state.rounds,
-                wins: state.wins
-            });
-        } catch {}
+        } catch (err) {
+            document.getElementById('hilo-status').textContent = err?.message || 'Ошибка вывода выигрыша';
+        }
     }
 
     function openBetHistoryModal() {
