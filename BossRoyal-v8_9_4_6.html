@@ -4230,6 +4230,8 @@
         }
 
         async function syncFromBackend() {
+        const tickerEl = document.getElementById('ticker-text');
+        const prevTickerHtml = tickerEl ? tickerEl.innerHTML : '';
         try {
             const playerId = getCurrentPlayerIdentity();
             const base = String(BACKEND_URL || '').replace(/\/+$/, '');
@@ -5010,6 +5012,7 @@
         bjBusy = true;
         document.getElementById('bj-deal').disabled = true;
         playTone(540, 0.04, 'triangle', 0.07);
+        document.getElementById('bj-status').textContent = 'Раздаём карты...';
         try {
             rememberLastBet('bj', stake);
             const resp = await apiPost('/api/games/bj/deal', {
@@ -5042,6 +5045,7 @@
         document.getElementById('bj-hit').disabled = true;
         document.getElementById('bj-double').disabled = true;
         playTone(620, 0.04, 'triangle', 0.07);
+        document.getElementById('bj-status').textContent = 'Тянем карту...';
         try {
             const resp = await apiPost('/api/games/bj/action', {
                 playerId: getCurrentPlayerIdentity(),
@@ -5070,6 +5074,7 @@
         bjBusy = true;
         setBjButtons(false, false);
         playTone(420, 0.04, 'sine', 0.07);
+        document.getElementById('bj-status').textContent = 'Ход дилера...';
         try {
             const resp = await apiPost('/api/games/bj/action', {
                 playerId: getCurrentPlayerIdentity(),

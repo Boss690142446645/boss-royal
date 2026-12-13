@@ -295,6 +295,11 @@ def save_state(st: dict) -> None:
         except Exception:
             pass
         os.replace(tmp, STATE_FILE)
+        try:
+            if LEGACY_STATE_FILE != STATE_FILE and LEGACY_STATE_FILE.exists():
+                LEGACY_STATE_FILE.write_text(serialized, encoding="utf-8")
+        except Exception:
+            pass
         _backup_state_file()
 
 
