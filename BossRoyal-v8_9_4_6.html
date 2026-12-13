@@ -4727,18 +4727,27 @@
                 saveUsersMap(users);
                 updateAuthUI(data.user);
             } else if (!data.authenticated) {
-                currentUserEmail = null;
-                try {
-                    localStorage.removeItem('br_current_user');
-                    localStorage.removeItem('br_session_token');
-                    localStorage.removeItem('br_saved_session_profile');
-                } catch {}
-                setSessionToken('');
-                setSavedSessionProfile(null);
-                state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, rounds: 0, wins: 0 };
-                updateAuthUI(null);
-                syncUI();
-                updateAuthGateVisibility();
+                const activeTok = getSessionToken();
+                const prof = getSavedSessionProfile();
+                if (!window._brManualLogout && activeTok && (currentUserEmail || (prof && prof.email))) {
+                    const emailToKeep = currentUserEmail || String(prof.email).toLowerCase();
+                    currentUserEmail = emailToKeep;
+                    updateAuthUI({ email: emailToKeep, nick: (prof && prof.nick) || emailToKeep.split('@')[0] });
+                    updateAuthGateVisibility();
+                } else {
+                    currentUserEmail = null;
+                    try {
+                        localStorage.removeItem('br_current_user');
+                        localStorage.removeItem('br_session_token');
+                        localStorage.removeItem('br_saved_session_profile');
+                    } catch {}
+                    setSessionToken('');
+                    setSavedSessionProfile(null);
+                    state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, rounds: 0, wins: 0 };
+                    updateAuthUI(null);
+                    syncUI();
+                    updateAuthGateVisibility();
+                }
             }
             let _didStateUpdate = false;
             const _canApplyServerStats = (Boolean(data.authenticated) || !currentUserEmail) && !window._brManualLogout;
