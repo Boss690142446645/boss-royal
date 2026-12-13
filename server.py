@@ -2028,6 +2028,18 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                         {"label": "35 000 BSK", "bsk": 35000, "rarity": "mythic", "weight": 2},
                     ],
                 },
+                "mythic": {
+                    "name": "Boss Overload / Mythic Case",
+                    "price": 7500,
+                    "items": [
+                        {"label": "3 000 BSK", "bsk": 3000, "rarity": "common", "weight": 35},
+                        {"label": "5 500 BSK", "bsk": 5500, "rarity": "rare", "weight": 27},
+                        {"label": "9 500 BSK", "bsk": 9500, "rarity": "epic", "weight": 19},
+                        {"label": "18 000 BSK", "bsk": 18000, "rarity": "legendary", "weight": 12},
+                        {"label": "42 000 BSK", "bsk": 42000, "rarity": "mythic", "weight": 5.5},
+                        {"label": "95 000 BSK", "bsk": 95000, "rarity": "mythic", "weight": 1.5},
+                    ],
+                },
             }
             cfg = case_defs.get(case_id)
             if not cfg:

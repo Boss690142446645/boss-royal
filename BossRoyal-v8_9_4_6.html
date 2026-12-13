@@ -2164,6 +2164,25 @@
                             </div>
                         </div>
 
+                        <div class="game-card" onclick="switchView('hilo')">
+                            <div class="game-thumb thumb-bj">
+                                <span class="game-pill">● NEW</span>
+                                <svg viewBox="0 0 120 120">
+                                    <rect x="28" y="22" width="44" height="62" rx="7" fill="#f8fafc" stroke="#f5b942" stroke-width="3"/>
+                                    <rect x="48" y="34" width="44" height="62" rx="7" fill="#111827" stroke="#38bdf8" stroke-width="3"/>
+                                    <text x="44" y="54" fill="#0f172a" font-size="18" font-weight="900">A</text>
+                                    <text x="64" y="72" fill="#f5b942" font-size="16" font-weight="900">▲▼</text>
+                                </svg>
+                            </div>
+                            <div class="game-meta">
+                                <div>
+                                    <h3>Royal Hi-Lo</h3>
+                                    <span>Выше / Меньше • Cashout</span>
+                                </div>
+                                <button class="btn btn-gold" style="padding: 7px 11px;">▶</button>
+                            </div>
+                        </div>
+
                         <div class="game-card" onclick="switchView('crash')">
                             <div class="game-thumb thumb-crash">
                                 <span class="game-pill">● LIVE</span>
@@ -2264,6 +2283,15 @@
                                 </div>
                                 <strong style="font-size: 1.02rem;">Royal Legend / Boss Vault</strong>
                                 <span style="font-size: 0.75rem; color: var(--text-muted);">Хайповый сундук • До 35 000 BSK</span>
+                            </button>
+
+                            <button type="button" class="case-pick-card" id="case-card-mythic" onclick="selectCaseType('mythic')">
+                                <div class="case-pick-top">
+                                    <span class="case-icon-badge" id="case-badge-mythic"></span>
+                                    <span class="case-price-pill">7 500 BSK</span>
+                                </div>
+                                <strong style="font-size: 1.02rem;">Boss Overload / Mythic Case</strong>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Ультра-сундук • До 95 000 BSK</span>
                             </button>
                         </div>
 
@@ -2617,6 +2645,47 @@
             </div>
 
                         
+            <!-- ROYAL HI-LO -->
+            <div id="view-hilo" class="view-section">
+                <div class="arena-topbar">
+                    <button class="btn btn-dark" onclick="switchView('lobby')">← Назад в лобби</button>
+                    <div class="history-pills" id="hilo-history">
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">Hi-Lo • Выше / Меньше</span>
+                    </div>
+                </div>
+
+                <div class="game-board">
+                    <div class="status-strip" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+                        <div class="table-message" id="hilo-status" style="margin:0;">Выберите ставку и начните раунд</div>
+                        <div style="font-weight:800;font-size:0.9rem;">Множитель: <span id="hilo-mult-lbl" style="color:var(--success);">1.00x</span></div>
+                    </div>
+
+                    <div id="hilo-card-stage" style="display:flex;justify-content:center;align-items:center;min-height:148px;margin-bottom:16px;">
+                        <div id="hilo-card-box" style="width:116px;height:154px;border-radius:16px;background:#111827;border:2px solid rgba(245,185,66,0.45);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:1.7rem;color:#f8fafc;box-shadow:0 14px 30px rgba(0,0,0,0.45);">
+                            <span id="hilo-card-rank">A</span>
+                            <span id="hilo-card-suit" style="font-size:1.35rem;color:#f5b942;">♠</span>
+                        </div>
+                    </div>
+
+                    <div class="controls-bar">
+                        <div class="chips-group" data-bet-group="hilo">
+                            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Ставка:</span>
+                            <button class="bet-chip active" onclick="pickBet(10, this, 'hilo')">10</button>
+                            <button class="bet-chip" onclick="pickBet(50, this, 'hilo')">50</button>
+                            <button class="bet-chip" onclick="pickBet(100, this, 'hilo')">100</button>
+                            <button class="bet-chip" onclick="pickAllIn(this, 'hilo')">MAX</button>
+                            <input type="number" id="custom-bet-hilo" class="custom-bet-input" min="1" placeholder="Своя" oninput="sanitizePositiveInput(this, true); setCustomBet('hilo', this.value)">
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-gold" id="hilo-start-btn" onclick="startHiLoRound()">🃏 Старт</button>
+                            <button class="btn btn-dark" id="hilo-high-btn" onclick="guessHiLo('high')" disabled>⬆ Выше</button>
+                            <button class="btn btn-dark" id="hilo-low-btn" onclick="guessHiLo('low')" disabled>⬇ Меньше</button>
+                            <button class="btn btn-dark" id="hilo-cash-btn" onclick="cashoutHiLo()" disabled>💰 Забрать</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- ROYAL TOWER -->
             <div id="view-tower" class="view-section">
                 <div class="arena-topbar">
@@ -4889,6 +4958,124 @@
         }).join('');
     }
 
+    
+    const HILO_RANKS = [
+        { label: '2', val: 2 }, { label: '3', val: 3 }, { label: '4', val: 4 },
+        { label: '5', val: 5 }, { label: '6', val: 6 }, { label: '7', val: 7 },
+        { label: '8', val: 8 }, { label: '9', val: 9 }, { label: '10', val: 10 },
+        { label: 'J', val: 11 }, { label: 'Q', val: 12 }, { label: 'K', val: 13 }, { label: 'A', val: 14 }
+    ];
+    const HILO_SUITS = ['♠', '♥', '♦', '♣'];
+    let hiloActive = false;
+    let hiloStake = 0;
+    let hiloMult = 1.0;
+    let hiloCard = { label: 'A', val: 14, suit: '♠' };
+
+    function drawHiLoCard() {
+        const r = HILO_RANKS[Math.floor(Math.random() * HILO_RANKS.length)];
+        const s = HILO_SUITS[Math.floor(Math.random() * HILO_SUITS.length)];
+        return { label: r.label, val: r.val, suit: s };
+    }
+
+    function renderHiLoCard() {
+        const rk = document.getElementById('hilo-card-rank');
+        const stEl = document.getElementById('hilo-card-suit');
+        const ml = document.getElementById('hilo-mult-lbl');
+        if (rk) rk.textContent = hiloCard.label;
+        if (stEl) {
+            stEl.textContent = hiloCard.suit;
+            stEl.style.color = (hiloCard.suit === '♥' || hiloCard.suit === '♦') ? '#ef4444' : '#f5b942';
+        }
+        if (ml) ml.textContent = `${hiloMult.toFixed(2)}x`;
+    }
+
+    function setHiLoButtons(active) {
+        const sb = document.getElementById('hilo-start-btn');
+        const hb = document.getElementById('hilo-high-btn');
+        const lb = document.getElementById('hilo-low-btn');
+        const cb = document.getElementById('hilo-cash-btn');
+        if (sb) sb.disabled = active;
+        if (hb) hb.disabled = !active;
+        if (lb) lb.disabled = !active;
+        if (cb) cb.disabled = !active || hiloMult <= 1.0;
+    }
+
+    async function startHiLoRound() {
+        if (hiloActive) return;
+        const stake = Math.max(1, Math.floor(Number(bets.hilo) || 10));
+        if (state.balance < stake) {
+            document.getElementById('hilo-status').textContent = `Недостаточно BSK (нужно ${stake} BSK)`;
+            return;
+        }
+        hiloActive = true;
+        hiloStake = stake;
+        hiloMult = 1.0;
+        hiloCard = drawHiLoCard();
+        state.balance -= stake;
+        state.rounds = (Number(state.rounds) || 0) + 1;
+        syncUI();
+        renderHiLoCard();
+        setHiLoButtons(true);
+        document.getElementById('hilo-status').textContent = `Карта ${hiloCard.label}${hiloCard.suit} • Выберите «Выше» или «Меньше»`;
+        try {
+            await apiPost('/api/games/sync-state', {
+                playerId: getCurrentPlayerIdentity(),
+                balance: state.balance,
+                rounds: state.rounds,
+                wins: state.wins
+            });
+        } catch {}
+    }
+
+    async function guessHiLo(dir) {
+        if (!hiloActive) return;
+        const nextCard = drawHiLoCard();
+        const prevVal = hiloCard.val;
+        hiloCard = nextCard;
+        const wonStep = dir === 'high' ? (nextCard.val >= prevVal) : (nextCard.val <= prevVal);
+        if (wonStep) {
+            hiloMult = Number((hiloMult * 1.35).toFixed(2));
+            renderHiLoCard();
+            setHiLoButtons(true);
+            document.getElementById('hilo-status').textContent = `Угадано! Новая карта ${nextCard.label}${nextCard.suit} • Множитель ${hiloMult.toFixed(2)}x`;
+        } else {
+            hiloActive = false;
+            renderHiLoCard();
+            setHiLoButtons(false);
+            document.getElementById('hilo-status').textContent = `Мимо! Выпала ${nextCard.label}${nextCard.suit} • Потеряно ${hiloStake} BSK`;
+            recordBetHistory('Royal Hi-Lo', hiloStake, `${hiloMult.toFixed(2)}x`, -hiloStake);
+            try {
+                await apiPost('/api/games/sync-state', {
+                    playerId: getCurrentPlayerIdentity(),
+                    balance: state.balance,
+                    rounds: state.rounds,
+                    wins: state.wins
+                });
+            } catch {}
+        }
+    }
+
+    async function cashoutHiLo() {
+        if (!hiloActive || hiloMult <= 1.0) return;
+        const payout = Math.max(1, Math.floor(hiloStake * hiloMult));
+        const profit = payout - hiloStake;
+        hiloActive = false;
+        state.balance += payout;
+        state.wins = (Number(state.wins) || 0) + 1;
+        syncUI();
+        setHiLoButtons(false);
+        document.getElementById('hilo-status').textContent = `Забрано +${payout} BSK на ${hiloMult.toFixed(2)}x!`;
+        recordBetHistory('Royal Hi-Lo', hiloStake, `${hiloMult.toFixed(2)}x`, profit);
+        try {
+            await apiPost('/api/games/sync-state', {
+                playerId: getCurrentPlayerIdentity(),
+                balance: state.balance,
+                rounds: state.rounds,
+                wins: state.wins
+            });
+        } catch {}
+    }
+
     function openBetHistoryModal() {
         renderBetHistoryModal();
         openModal('bet-history-modal');
@@ -6061,6 +6248,19 @@
                 { label: '12 000 BSK', bsk: 12000, rarity: 'legendary', chance: '6%' },
                 { label: '35 000 BSK', bsk: 35000, rarity: 'mythic', chance: '2%' }
             ]
+        },
+        mythic: {
+            id: 'mythic',
+            name: 'Boss Overload / Mythic Case',
+            price: 7500,
+            items: [
+                { label: '3 000 BSK', bsk: 3000, rarity: 'common', chance: '35%' },
+                { label: '5 500 BSK', bsk: 5500, rarity: 'rare', chance: '27%' },
+                { label: '9 500 BSK', bsk: 9500, rarity: 'epic', chance: '19%' },
+                { label: '18 000 BSK', bsk: 18000, rarity: 'legendary', chance: '12%' },
+                { label: '42 000 BSK', bsk: 42000, rarity: 'mythic', chance: '5.5%' },
+                { label: '95 000 BSK', bsk: 95000, rarity: 'mythic', chance: '1.5%' }
+            ]
         }
     };
 
@@ -6070,7 +6270,7 @@
 
     function initCaseStaticIcons() {
         if (caseIconsInitialized) return;
-        ['starter', 'vip', 'jackpot', 'legend'].forEach(k => {
+        ['starter', 'vip', 'jackpot', 'legend', 'mythic'].forEach(k => {
             const badge = document.getElementById('case-badge-' + k);
             if (badge) badge.innerHTML = CASE_SVG_ICONS[k] || '';
         });
