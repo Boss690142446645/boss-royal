@@ -886,7 +886,12 @@ def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
         st["players"][player_id]["welcomeClaimed"] = account_welcome
 
     pl_canon["balance"] = min(MAX_BALANCE, max(0, int(user.get("balance", pl_canon.get("balance", 0)))))
-    pl_canon["totalDepositedBsk"] = max(0, int(user.get("totalDepositedBsk", pl_canon.get("totalDepositedBsk", 0))))
+    pl_canon["totalDepositedBsk"] = max(
+        0,
+        int(user.get("totalDepositedBsk", 0)),
+        int(pl_canon.get("totalDepositedBsk", 0)),
+    )
+    user["totalDepositedBsk"] = pl_canon["totalDepositedBsk"]
     pl_canon["rounds"] = max(0, int(user.get("rounds", pl_canon.get("rounds", 0))))
     pl_canon["wins"] = max(0, int(user.get("wins", pl_canon.get("wins", 0))))
     user["balance"] = pl_canon["balance"]

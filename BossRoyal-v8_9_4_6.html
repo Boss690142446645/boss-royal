@@ -4279,7 +4279,8 @@
                     welcomeClaimed: typeof data.welcomeClaimed === 'boolean' ? data.welcomeClaimed : state.welcomeClaimed,
                     totalDepositedBsk: Math.max(
                         typeof data.totalDepositedBsk === 'number' ? Math.max(0, Math.floor(data.totalDepositedBsk)) : 0,
-                        Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].totalDepositedBsk) ?? state.totalDepositedBsk) || 0))
+                        Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].totalDepositedBsk) || 0) || 0)),
+                        Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0))
                     ),
                     rounds: typeof data.rounds === 'number' ? data.rounds : state.rounds,
                     wins: typeof data.wins === 'number' ? data.wins : state.wins
@@ -4350,7 +4351,10 @@
             if (_canApplyServerStats && typeof data.totalDepositedBsk === 'number') {
                 const srvDep = Math.max(0, Math.floor(data.totalDepositedBsk));
                 const curDep = Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0));
-                state.totalDepositedBsk = Math.max(srvDep, curDep);
+                const storedDep = (currentUserEmail && getUsersMap()[currentUserEmail])
+                    ? Math.max(0, Math.floor(Number(getUsersMap()[currentUserEmail].totalDepositedBsk) || 0))
+                    : 0;
+                state.totalDepositedBsk = Math.max(srvDep, curDep, storedDep);
                 _didStateUpdate = true;
             }
             if (_canApplyServerStats && typeof data.welcomeClaimed === 'boolean') {
