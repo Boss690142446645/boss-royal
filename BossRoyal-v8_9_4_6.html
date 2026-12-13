@@ -2673,10 +2673,32 @@
                         <div style="font-weight:800;font-size:0.9rem;">Множитель: <span id="hilo-mult-lbl" style="color:var(--success);">1.00x</span></div>
                     </div>
 
-                    <div id="hilo-card-stage" style="display:flex;justify-content:center;align-items:center;min-height:148px;margin-bottom:16px;">
-                        <div id="hilo-card-box" style="width:116px;height:154px;border-radius:16px;background:#111827;border:2px solid rgba(245,185,66,0.45);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:1.7rem;color:#f8fafc;box-shadow:0 14px 30px rgba(0,0,0,0.45);">
-                            <span id="hilo-card-rank">A</span>
-                            <span id="hilo-card-suit" style="font-size:1.35rem;color:#f5b942;">♠</span>
+                    <style>
+                        @keyframes hiloCardPop {
+                            0% { transform: scale(0.88) rotateY(22deg); opacity: 0.45; }
+                            100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+                        }
+                        #hilo-card-box.is-pop {
+                            animation: hiloCardPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+                        }
+                        #hilo-card-box {
+                            transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+                        }
+                    </style>
+                    <div id="hilo-card-stage" style="display:flex;justify-content:center;align-items:center;min-height:212px;margin-bottom:16px;">
+                        <div id="hilo-card-box" style="position:relative;width:154px;height:208px;border-radius:18px;background:linear-gradient(165deg,#ffffff 0%,#f1f5f9 100%);border:3px solid #f5b942;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px;font-weight:900;color:#0f172a;box-shadow:0 18px 38px rgba(0,0,0,0.55),0 0 0 1px rgba(245,185,66,0.25) inset;user-select:none;">
+                            <div id="hilo-corner-top" style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;font-size:1.05rem;">
+                                <span id="hilo-top-rank">A</span>
+                                <span id="hilo-top-suit" style="font-size:0.95rem;">♠</span>
+                            </div>
+                            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;">
+                                <span id="hilo-card-rank" style="font-size:2.9rem;letter-spacing:-0.02em;">A</span>
+                                <span id="hilo-card-suit" style="font-size:2.2rem;margin-top:4px;">♠</span>
+                            </div>
+                            <div id="hilo-corner-bot" style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.05;font-size:1.05rem;transform:rotate(180deg);">
+                                <span id="hilo-bot-rank">A</span>
+                                <span id="hilo-bot-suit" style="font-size:0.95rem;">♠</span>
+                            </div>
                         </div>
                     </div>
 
@@ -4998,14 +5020,30 @@
     }
 
     function renderHiLoCard() {
-        const rk = document.getElementById('hilo-card-rank');
-        const stEl = document.getElementById('hilo-card-suit');
-        const ml = document.getElementById('hilo-mult-lbl');
-        if (rk) rk.textContent = hiloCard.label;
-        if (stEl) {
-            stEl.textContent = hiloCard.suit;
-            stEl.style.color = (hiloCard.suit === '♥' || hiloCard.suit === '♦') ? '#ef4444' : '#f5b942';
+        const isRed = (hiloCard.suit === '♥' || hiloCard.suit === '♦');
+        const col = isRed ? '#dc2626' : '#0f172a';
+        const ids = {
+            'hilo-card-rank': hiloCard.label,
+            'hilo-top-rank': hiloCard.label,
+            'hilo-bot-rank': hiloCard.label,
+            'hilo-card-suit': hiloCard.suit,
+            'hilo-top-suit': hiloCard.suit,
+            'hilo-bot-suit': hiloCard.suit,
+        };
+        Object.entries(ids).forEach(([id, val]) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = val;
+                el.style.color = col;
+            }
+        });
+        const box = document.getElementById('hilo-card-box');
+        if (box) {
+            box.classList.remove('is-pop');
+            void box.offsetWidth;
+            box.classList.add('is-pop');
         }
+        const ml = document.getElementById('hilo-mult-lbl');
         if (ml) ml.textContent = `${hiloMult.toFixed(2)}x`;
     }
 
@@ -5020,13 +5058,17 @@
         if (cb) cb.disabled = !active || hiloMult <= 1.0;
     }
 
+    let _hiloBusy = false;
+
     async function startHiLoRound() {
-        if (hiloActive) return;
+        if (hiloActive || _hiloBusy) return;
         const stake = Math.max(1, Math.floor(Number(bets.hilo) || 10));
         if (state.balance < stake) {
             document.getElementById('hilo-status').textContent = `Недостаточно BSK (нужно ${stake} BSK)`;
             return;
         }
+        _hiloBusy = true;
+        setHiLoButtons(true);
         try {
             const resp = await apiPost('/api/games/hilo/start', {
                 playerId: getCurrentPlayerIdentity(),
@@ -5044,12 +5086,17 @@
             setHiLoButtons(true);
             document.getElementById('hilo-status').textContent = `Карта ${hiloCard.label}${hiloCard.suit} • Выберите «Выше» или «Меньше»`;
         } catch (err) {
+            hiloActive = false;
+            setHiLoButtons(false);
             document.getElementById('hilo-status').textContent = err?.message || 'Ошибка старта раунда';
+        } finally {
+            _hiloBusy = false;
         }
     }
 
     async function guessHiLo(dir) {
-        if (!hiloActive) return;
+        if (!hiloActive || _hiloBusy) return;
+        _hiloBusy = true;
         try {
             const resp = await apiPost('/api/games/hilo/guess', {
                 playerId: getCurrentPlayerIdentity(),
@@ -5075,11 +5122,14 @@
             }
         } catch (err) {
             document.getElementById('hilo-status').textContent = err?.message || 'Ошибка хода';
+        } finally {
+            _hiloBusy = false;
         }
     }
 
     async function cashoutHiLo() {
-        if (!hiloActive || hiloMult <= 1.0) return;
+        if (!hiloActive || hiloMult <= 1.0 || _hiloBusy) return;
+        _hiloBusy = true;
         try {
             const resp = await apiPost('/api/games/hilo/cashout', {
                 playerId: getCurrentPlayerIdentity()
@@ -5098,6 +5148,8 @@
             if (hEl) { const pill = document.createElement('span'); pill.className = 'pill win'; pill.textContent = `+${payout} BSK (${hiloMult.toFixed(2)}x)`; hEl.prepend(pill); }
         } catch (err) {
             document.getElementById('hilo-status').textContent = err?.message || 'Ошибка вывода выигрыша';
+        } finally {
+            _hiloBusy = false;
         }
     }
 
