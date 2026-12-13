@@ -3947,7 +3947,8 @@
     function updateAuthGateVisibility() {
         const gate = document.getElementById('br-auth-gate');
         if (!gate) return;
-        const isLoggedIn = Boolean(currentUserEmail && !window._brManualLogout);
+        const hasToken = Boolean(getSessionToken());
+        const isLoggedIn = Boolean(currentUserEmail && hasToken && !window._brManualLogout);
         gate.style.display = isLoggedIn ? 'none' : 'flex';
         document.body.style.overflow = isLoggedIn ? '' : 'hidden';
     }
@@ -4676,9 +4677,15 @@
                 headers: tok ? { 'X-Session-Token': tok } : {}
             });
             if (!res.ok) {
-                const prof = getSavedSessionProfile();
-                if (prof && prof.email) {
-                    updateAuthUI(prof);
+                if (!getSessionToken()) {
+                    currentUserEmail = null;
+                    updateAuthUI(null);
+                    updateAuthGateVisibility();
+                } else {
+                    const prof = getSavedSessionProfile();
+                    if (prof && prof.email) {
+                        updateAuthUI(prof);
+                    }
                 }
                 return;
             }
@@ -4720,51 +4727,18 @@
                 saveUsersMap(users);
                 updateAuthUI(data.user);
             } else if (!data.authenticated) {
-                const cachedProfile = getSavedSessionProfile();
-                const localUsers = getUsersMap();
-                const localU = currentUserEmail ? localUsers[currentUserEmail] : null;
-                if (currentUserEmail && (cachedProfile || localU)) {
-                    const restoreNick = (cachedProfile && cachedProfile.nick) || (localU && localU.nick) || currentUserEmail.split('@')[0];
-                    updateAuthUI({ email: currentUserEmail, nick: restoreNick });
-                    if (!window._brRestoringSession) {
-                        window._brRestoringSession = true;
-                        fetch(`${String(BACKEND_URL || '').replace(/\/+$/, '')}/api/auth/restore`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'X-Session-Token': getSessionToken() },
-                            body: JSON.stringify({
-                                email: currentUserEmail,
-                                nick: restoreNick,
-                                playerId: getCurrentPlayerIdentity(),
-                                balance: Math.max(0, Math.floor(Number((localU && localU.balance) ?? state.balance) || 0)),
-                                welcomeClaimed: Boolean((localU && localU.welcomeClaimed) || state.welcomeClaimed),
-                                totalDepositedBsk: Math.max(0, Math.floor(Number((localU && localU.totalDepositedBsk) ?? state.totalDepositedBsk) || 0)),
-                                rounds: Math.max(0, Math.floor(Number((localU && localU.rounds) ?? state.rounds) || 0)),
-                                wins: Math.max(0, Math.floor(Number((localU && localU.wins) ?? state.wins) || 0))
-                            })
-                        }).then(async res => {
-                            const parsed = await res.json().catch(() => ({}));
-                            if (!res.ok) parsed.ok = false;
-                            return parsed;
-                        }).then(r => {
-                            if (r && r.token) {
-                                setSessionToken(r.token);
-                                syncFromBackend();
-                            } else if (r && r.ok === false) {
-                                currentUserEmail = null;
-                                try {
-                                    localStorage.removeItem('br_current_user');
-                                    localStorage.removeItem('br_session_token');
-                                    localStorage.removeItem('br_saved_session_profile');
-                                } catch {}
-                                updateAuthUI(null);
-                                syncUI();
-                                updateAuthGateVisibility();
-                            }
-                        }).catch(() => {}).finally(() => {
-                            window._brRestoringSession = false;
-                        });
-                    }
-                }
+                currentUserEmail = null;
+                try {
+                    localStorage.removeItem('br_current_user');
+                    localStorage.removeItem('br_session_token');
+                    localStorage.removeItem('br_saved_session_profile');
+                } catch {}
+                setSessionToken('');
+                setSavedSessionProfile(null);
+                state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, rounds: 0, wins: 0 };
+                updateAuthUI(null);
+                syncUI();
+                updateAuthGateVisibility();
             }
             let _didStateUpdate = false;
             const _canApplyServerStats = (Boolean(data.authenticated) || !currentUserEmail) && !window._brManualLogout;
