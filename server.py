@@ -2331,7 +2331,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
 
         if path == "/api/games/hilo/start":
             bet = int(body.get("bet") or 0)
-            if bet < 1 or bet > MAX_BET:
+            if bet < 1 or bet > MAX_BALANCE:
                 return 400, {"ok": False, "error": "Некорректная ставка."}
             if int(pl.get("balance", 0)) < bet:
                 return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
