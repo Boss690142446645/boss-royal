@@ -158,15 +158,7 @@
             justify-content: space-between;
         }
 
-        @keyframes lbRowEnter {
-            0% { opacity: 0; transform: translateX(-8px) scale(0.98); }
-            100% { opacity: 1; transform: translateX(0) scale(1); }
-        }
-        @keyframes lbGoldPulse {
-            0%, 100% { box-shadow: 0 0 0 rgba(245, 185, 66, 0); }
-            50% { box-shadow: 0 0 14px rgba(245, 185, 66, 0.16); }
-        }
-        .top-row {
+.top-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -177,18 +169,15 @@
             border-radius: 9px;
             background: rgba(255, 255, 255, 0.02);
             border: 1px solid rgba(255, 255, 255, 0.04);
-            animation: lbRowEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-            transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+            transition: background 0.16s ease, border-color 0.16s ease;
         }
         .top-row:hover {
-            transform: translateX(2px);
             background: rgba(245, 185, 66, 0.06);
             border-color: rgba(245, 185, 66, 0.22);
         }
         .top-row.is-rank-1 {
             background: linear-gradient(90deg, rgba(245, 185, 66, 0.14), rgba(16, 185, 129, 0.05));
             border-color: rgba(245, 185, 66, 0.32);
-            animation: lbRowEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both, lbGoldPulse 2.6s ease-in-out infinite;
         }
         .top-row:last-child { margin-bottom: 0; }
         .top-row-name { font-weight: 700; color: var(--text-main); }
@@ -6710,12 +6699,11 @@
             const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
             const lvl = Math.max(1, Math.floor(Number(p.level) || 1));
             const rankCls = idx === 0 ? ' is-rank-1' : '';
-            const delayStyle = `animation-delay:${Math.min(idx * 45, 240)}ms;`;
             const extraTag = dep > 0
                 ? `Поп: ${dep.toLocaleString('ru-RU')} BSK`
                 : `Побед: ${wins}`;
             return `
-            <div class="top-row${rankCls}" style="${delayStyle}">
+            <div class="top-row${rankCls}">
                 <div>
                     <span class="top-row-name">${medals[idx] || (idx + 1) + '.'} ${escapeHtml(sanitizePublicNick(p.nick))}</span>
                     <span class="top-row-sub">${labelLvlPrefix} ${lvl} • ${extraTag}</span>
