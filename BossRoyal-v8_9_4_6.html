@@ -1931,7 +1931,95 @@
             accent-color: var(--accent);
             cursor: pointer;
         }
-    </style>
+    
+        @keyframes cardFloatIdle {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-4px) rotate(1.2deg); }
+        }
+        @keyframes cardShimmerSweep {
+            0% { transform: translateX(-130%) skewX(-18deg); }
+            100% { transform: translateX(230%) skewX(-18deg); }
+        }
+        @keyframes cardRouletteSpin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.04); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        @keyframes cardCrashPulse {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(2px, -3px) scale(1.05); }
+        }
+        @keyframes cardDiceTilt {
+            0%, 100% { transform: rotate(-3deg) translateY(0); }
+            50% { transform: rotate(4deg) translateY(-4px); }
+        }
+        .game-card {
+            position: relative;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-color 0.24s ease,
+                        box-shadow 0.24s ease;
+        }
+        .game-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            width: 55%;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255, 255, 255, 0.15),
+                transparent
+            );
+            transform: translateX(-130%) skewX(-18deg);
+            pointer-events: none;
+        }
+        .game-card:hover {
+            transform: translateY(-6px) scale(1.015);
+            border-color: var(--accent);
+            box-shadow: 0 18px 34px rgba(0, 0, 0, 0.45), 0 0 22px rgba(245, 185, 66, 0.16);
+        }
+        .game-card:hover::after {
+            animation: cardShimmerSweep 0.65s ease forwards;
+        }
+        .game-thumb svg {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+            animation: cardFloatIdle 3.2s ease-in-out infinite;
+        }
+        .game-card[data-game="roulette"] .game-thumb svg {
+            animation: cardRouletteSpin 8s linear infinite;
+        }
+        .game-card[data-game="crash"] .game-thumb svg {
+            animation: cardCrashPulse 2.4s ease-in-out infinite;
+        }
+        .game-card[data-game="dice"] .game-thumb svg {
+            animation: cardDiceTilt 2.8s ease-in-out infinite;
+        }
+        .game-card:hover .game-thumb svg {
+            transform: scale(1.12) translateY(-2px);
+            filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.6));
+        }
+        .game-card .btn-gold {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .game-card:hover .btn-gold {
+            transform: scale(1.08);
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+        .nav-item {
+            transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+        .nav-item:hover {
+            transform: translateX(3px);
+        }
+        .nav-item svg {
+            transition: transform 0.18s ease, color 0.18s ease;
+        }
+        .nav-item:hover svg,
+        .nav-item.active svg {
+            transform: scale(1.1);
+            color: var(--accent);
+        }
+</style>
 </head>
 <body>
 <div id="br-auth-gate" style="position:fixed;inset:0;z-index:10000;background:radial-gradient(circle at top,#162033 0%,#070a0f 72%);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;">
@@ -2113,7 +2201,7 @@
 
                 <div id="lobby-cat-games">
                     <div class="games-grid">
-                        <div class="game-card" onclick="switchView('blackjack')">
+                        <div class="game-card" data-game="blackjack" onclick="switchView('blackjack')">
                             <div class="game-thumb thumb-bj">
                                 <span class="game-pill">● LIVE</span>
                                 <svg viewBox="0 0 120 120">
@@ -2134,7 +2222,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('roulette')">
+                        <div class="game-card" data-game="roulette" onclick="switchView('roulette')">
                             <div class="game-thumb thumb-roulette">
                                 <span class="game-pill">● LIVE</span>
                                 <svg viewBox="0 0 120 120">
@@ -2153,7 +2241,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('mines')">
+                        <div class="game-card" data-game="mines" onclick="switchView('mines')">
                             <div class="game-thumb thumb-mines">
                                 <span class="game-pill">● LIVE</span>
                                 <svg viewBox="0 0 120 120">
@@ -2171,7 +2259,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('tower')">
+                        <div class="game-card" data-game="tower" onclick="switchView('tower')">
                             <div class="game-thumb thumb-mines">
                                 <span class="game-pill">● NEW</span>
                                 <svg viewBox="0 0 120 120">
@@ -2189,7 +2277,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('hilo')">
+                        <div class="game-card" data-game="hilo" onclick="switchView('hilo')">
                             <div class="game-thumb thumb-bj">
                                 <span class="game-pill">● NEW</span>
                                 <svg viewBox="0 0 120 120">
@@ -2210,7 +2298,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('crash')">
+                        <div class="game-card" data-game="crash" onclick="switchView('crash')">
                             <div class="game-thumb thumb-crash">
                                 <span class="game-pill">● LIVE</span>
                                 <svg viewBox="0 0 120 120">
@@ -2229,7 +2317,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('dice')">
+                        <div class="game-card" data-game="dice" onclick="switchView('dice')">
                             <div class="game-thumb thumb-dice">
                                 <span class="game-pill">● NEW</span>
                                 <svg viewBox="0 0 120 120">
@@ -2250,7 +2338,7 @@
                             </div>
                         </div>
 
-                        <div class="game-card" onclick="switchView('slots')">
+                        <div class="game-card" data-game="slots" onclick="switchView('slots')">
                             <div class="game-thumb thumb-slots">
                                 <span class="game-pill">● NEW</span>
                                 <svg viewBox="0 0 120 120">
