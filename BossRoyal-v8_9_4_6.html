@@ -3288,6 +3288,9 @@
         } catch {}
 
         const savedTok = getSessionToken();
+        if (!savedTok) {
+            currentUserEmail = null;
+        }
         if (currentUserEmail) {
             const cleanEmail = String(currentUserEmail).trim().toLowerCase();
             currentUserEmail = cleanEmail;
@@ -4305,7 +4308,11 @@
                                 rounds: Math.max(0, Math.floor(Number((localU && localU.rounds) ?? state.rounds) || 0)),
                                 wins: Math.max(0, Math.floor(Number((localU && localU.wins) ?? state.wins) || 0))
                             })
-                        }).then(res => res.json().catch(() => ({}))).then(r => {
+                        }).then(async res => {
+                            const parsed = await res.json().catch(() => ({}));
+                            if (!res.ok) parsed.ok = false;
+                            return parsed;
+                        }).then(r => {
                             if (r && r.token) {
                                 setSessionToken(r.token);
                                 syncFromBackend();
