@@ -1909,6 +1909,46 @@
     </style>
 </head>
 <body>
+<div id="br-auth-gate" style="position:fixed;inset:0;z-index:10000;background:radial-gradient(circle at top,#162033 0%,#070a0f 72%);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;">
+    <div style="width:100%;max-width:430px;background:#111827;border:1px solid rgba(245,185,66,0.32);border-radius:18px;padding:28px 24px;box-shadow:0 24px 60px rgba(0,0,0,0.72);">
+        <div style="text-align:center;margin-bottom:20px;">
+            <div style="display:inline-block;font-size:0.72rem;font-weight:800;letter-spacing:0.8px;color:#f5b942;background:rgba(245,185,66,0.12);border:1px solid rgba(245,185,66,0.28);padding:4px 10px;border-radius:999px;margin-bottom:8px;">★ VIP GAMING &amp; CASES PLATFORM</div>
+            <div style="font-size:1.6rem;font-weight:900;letter-spacing:0.6px;color:#f8fafc;">BOSS <span style="color:#f5b942;">ROYAL</span></div>
+            <div style="font-size:0.8rem;color:#94a3b8;margin-top:4px;">Войдите в свой аккаунт или зарегистрируйте новый</div>
+        </div>
+
+        <div class="auth-tabs" style="margin-bottom:14px;">
+            <button type="button" class="choice-btn active" id="gate-tab-login" onclick="switchGateAuthMode('login')">🔑 Вход</button>
+            <button type="button" class="choice-btn" id="gate-tab-reg" onclick="switchGateAuthMode('register')">📝 Регистрация</button>
+        </div>
+
+        <div id="gate-nick-group" style="display:none;margin-bottom:10px;">
+            <label class="form-label">Никнейм игрока:</label>
+            <input type="text" id="gate-nick" class="amount-input" placeholder="Например: BossPlayer" onkeydown="if(event.key==='Enter')submitGateAuth()">
+        </div>
+
+        <div style="margin-bottom:10px;">
+            <label class="form-label">Электронная почта (Email):</label>
+            <input type="email" id="gate-email" class="amount-input" placeholder="player@mail.com" onkeydown="if(event.key==='Enter')submitGateAuth()">
+        </div>
+
+        <div style="margin-bottom:12px;">
+            <label class="form-label">Пароль:</label>
+            <div class="pass-input-wrap">
+                <input type="password" id="gate-pass" class="amount-input" placeholder="Минимум 6 символов" onkeydown="if(event.key==='Enter')submitGateAuth()">
+                <button type="button" class="pass-eye-btn" onclick="toggleGatePassVisibility()" title="Показать / скрыть пароль">
+                    <span id="gate-eye-lbl">👁</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="gate-auth-msg" style="font-size:0.8rem;font-weight:700;margin-bottom:12px;color:#ef4444;min-height:18px;"></div>
+
+        <button type="button" class="btn btn-gold" style="width:100%;padding:12px;font-size:0.95rem;font-weight:900;" id="gate-submit-btn" onclick="submitGateAuth()">Готово • Войти</button>
+        <div style="text-align:center;font-size:0.73rem;color:#64748b;margin-top:12px;">После входа откроется меню, бонус 50 BSK для новых аккаунтов, баланс, уровни и история ставок.</div>
+    </div>
+</div>
+
 
     <aside>
         <div>
@@ -3468,6 +3508,61 @@
         }
     }
 
+    
+    let gateAuthMode = 'login';
+
+    function updateAuthGateVisibility() {
+        const gate = document.getElementById('br-auth-gate');
+        if (!gate) return;
+        const isLoggedIn = Boolean(currentUserEmail && !window._brManualLogout);
+        gate.style.display = isLoggedIn ? 'none' : 'flex';
+        document.body.style.overflow = isLoggedIn ? '' : 'hidden';
+    }
+
+    function toggleGatePassVisibility() {
+        const inp = document.getElementById('gate-pass');
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function switchGateAuthMode(mode) {
+        gateAuthMode = mode === 'register' ? 'register' : 'login';
+        document.getElementById('gate-tab-login')?.classList.toggle('active', gateAuthMode === 'login');
+        document.getElementById('gate-tab-reg')?.classList.toggle('active', gateAuthMode === 'register');
+        const nickGroup = document.getElementById('gate-nick-group');
+        if (nickGroup) nickGroup.style.display = gateAuthMode === 'register' ? 'block' : 'none';
+        const btn = document.getElementById('gate-submit-btn');
+        if (btn) btn.textContent = gateAuthMode === 'register' ? 'Готово • Зарегистрироваться' : 'Готово • Войти';
+        const msg = document.getElementById('gate-auth-msg');
+        if (msg) msg.textContent = '';
+    }
+
+    async function submitGateAuth() {
+        const btn = document.getElementById('gate-submit-btn');
+        const gateMsg = document.getElementById('gate-auth-msg');
+        if (gateMsg) gateMsg.textContent = '';
+        authMode = gateAuthMode;
+        const aEmail = document.getElementById('auth-email');
+        const aPass = document.getElementById('auth-pass');
+        const aNick = document.getElementById('auth-nick');
+        if (aEmail) aEmail.value = (document.getElementById('gate-email')?.value || '').trim();
+        if (aPass) aPass.value = document.getElementById('gate-pass')?.value || '';
+        if (aNick) aNick.value = (document.getElementById('gate-nick')?.value || '').trim();
+        if (btn) btn.disabled = true;
+        try {
+            await submitAuth();
+            const errTxt = document.getElementById('auth-msg')?.textContent || '';
+            if (gateMsg) gateMsg.textContent = errTxt;
+            if (currentUserEmail && !window._brManualLogout) {
+                const gPass = document.getElementById('gate-pass');
+                if (gPass) gPass.value = '';
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+            updateAuthGateVisibility();
+        }
+    }
+
     function logoutUser() {
         const prevTok = getSessionToken();
         if (prevTok) {
@@ -3491,6 +3586,7 @@
         loadUserState();
         syncUI();
         closeModal('auth-modal');
+        updateAuthGateVisibility();
     }
     function updateAuthUI(userObj) {
         const loggedOut = document.getElementById('auth-logged-out-view');
@@ -3539,6 +3635,7 @@
         }
         const unlBanner = document.getElementById('unlinked-account-banner');
         if (unlBanner) unlBanner.style.display = userObj ? 'none' : 'flex';
+        updateAuthGateVisibility();
     }
 
 
@@ -4212,6 +4309,7 @@
                                 } catch {}
                                 updateAuthUI(null);
                                 syncUI();
+                                updateAuthGateVisibility();
                             }
                         }).catch(() => {}).finally(() => {
                             window._brRestoringSession = false;
@@ -6366,6 +6464,7 @@
 
     initDatabase(() => {
         loadUserState();
+        updateAuthGateVisibility();
         loadPrefs();
         syncUI();
         buildMinesBoard();
