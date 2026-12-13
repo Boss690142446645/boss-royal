@@ -1255,6 +1255,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "totalDepositedBsk": init_dep,
                     "rounds": init_rounds,
                     "wins": init_wins,
+                    "betHistory": [],
                     "createdAt": int(_now()),
                 }
                 guest_id = str(body.get("guestId") or "").strip()[:80]
@@ -1271,7 +1272,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "totalDepositedBsk": pl["totalDepositedBsk"],
                     "rounds": pl["rounds"],
                     "wins": pl["wins"],
-                    "betHistory": (u.get("betHistory") or [])[:50],
+                    "betHistory": (users[email].get("betHistory") or [])[:50],
                 }
             else:
                 u = users.get(email)
