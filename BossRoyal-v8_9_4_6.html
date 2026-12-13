@@ -2947,9 +2947,9 @@
 
                         <div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
                             <span style="font-size:0.78rem;color:var(--text-muted);font-weight:700;">Сейфов в ряду:</span>
-                            <button type="button" class="vault-mode-chip" data-vcount="3" onclick="setVaultCount(3, this)">3 сейфа (высокий риск)</button>
-                            <button type="button" class="vault-mode-chip active" data-vcount="4" onclick="setVaultCount(4, this)">4 сейфа (стандарт)</button>
-                            <button type="button" class="vault-mode-chip" data-vcount="5" onclick="setVaultCount(5, this)">5 сейфов (спокойный)</button>
+                            <button type="button" class="vault-mode-chip" data-vcount="3" onclick="setVaultCount(3, this)">3 сейфа (интрига • до 6.20x)</button>
+                            <button type="button" class="vault-mode-chip active" data-vcount="4" onclick="setVaultCount(4, this)">4 сейфа (средний • до 4.50x)</button>
+                            <button type="button" class="vault-mode-chip" data-vcount="5" onclick="setVaultCount(5, this)">5 сейфов (частые шаги • до 2.60x)</button>
                         </div>
 
                         <div class="vault-ladder" id="vault-ladder"></div>
@@ -6198,22 +6198,21 @@
 
     // --- 5. ROYAL DICE ---
     // --- 5. ROYAL VAULT / СЕЙФ БОССА ---
-    const VAULT_BASE_MULTS = [1.30, 1.80, 2.50, 3.80, 6.50];
+    const VAULT_CURVES = {
+        3: [1.85, 3.40, 6.20],
+        4: [1.45, 2.15, 3.15, 4.50],
+        5: [1.15, 1.40, 1.70, 2.10, 2.60]
+    };
     let vaultCount = 4;
     let vaultActive = false;
     let vaultBusy = false;
     let vaultStep = 0;
     let vaultMult = 1.0;
     let vaultStake = 10;
-    let vaultStepMults = [1.30, 1.80, 2.50, 3.80];
-
-    function getVaultScale(cnt) {
-        return cnt === 3 ? 1.18 : (cnt === 5 ? 0.88 : 1.00);
-    }
+    let vaultStepMults = [1.45, 2.15, 3.15, 4.50];
 
     function computeVaultLadder(cnt) {
-        const sc = getVaultScale(cnt);
-        return VAULT_BASE_MULTS.slice(0, cnt).map(m => Number((m * sc).toFixed(2)));
+        return (VAULT_CURVES[cnt] || VAULT_CURVES[4]).slice();
     }
 
     function setVaultCount(cnt, btnEl) {

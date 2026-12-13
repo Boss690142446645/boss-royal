@@ -1025,7 +1025,11 @@ def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl
 _TOWER_GAMES: dict[str, dict] = {}
 TOWER_MULTS = [1.25, 1.65, 2.20, 2.95, 4.00, 5.50, 7.80, 11.50]
 _VAULT_GAMES: dict[str, dict] = {}
-VAULT_STEP_MULTS = [1.30, 1.80, 2.50, 3.80, 6.50]
+VAULT_CURVES = {
+    3: [1.85, 3.40, 6.20],
+    4: [1.45, 2.15, 3.15, 4.50],
+    5: [1.15, 1.40, 1.70, 2.10, 2.60],
+}
 
 def _push_live_event(st: dict, nick: str, game: str, text_ru: str, win_bsk: int) -> None:
     feed = st.setdefault("liveFeed", [])
@@ -1963,9 +1967,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 session_user["balance"] = pl["balance"]
                 session_user["rounds"] = pl["rounds"]
 
-            # Risk factor scales multiplier curve smoothly for 3 / 4 / 5 safes
-            risk_scale = {3: 1.18, 4: 1.00, 5: 0.88}[vault_count]
-            step_mults = [round(m * risk_scale, 2) for m in VAULT_STEP_MULTS[:vault_count]]
+            step_mults = list(VAULT_CURVES.get(vault_count, VAULT_CURVES[4]))
 
             _VAULT_GAMES[player_id] = {
                 "bet": bet,
