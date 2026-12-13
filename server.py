@@ -2045,25 +2045,42 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             if not cfg:
                 return 400, {"ok": False, "error": "Неизвестный кейс."}
 
+            raw_count = body.get("count", 1)
+            try:
+                count = int(raw_count)
+            except (TypeError, ValueError):
+                count = 1
+            if count < 1 or count > 5:
+                return 400, {"ok": False, "error": "Открыть за раз можно от 1 до 5 кейсов."}
+
             price = int(cfg["price"])
-            if int(pl.get("balance", 0)) < price:
-                return 400, {"ok": False, "error": f"Недостаточно BSK для открытия кейса ({price} BSK)."}
+            total_cost = price * count
+            if int(pl.get("balance", 0)) < total_cost:
+                return 400, {"ok": False, "error": f"Недостаточно BSK для открытия {count} кейс(ов) ({total_cost} BSK)."}
 
             total_w = sum(it["weight"] for it in cfg["items"])
-            roll = random.uniform(0, total_w)
-            acc = 0.0
-            won_idx = 0
-            for idx, it in enumerate(cfg["items"]):
-                acc += float(it["weight"])
-                if roll <= acc:
-                    won_idx = idx
-                    break
+            rolls = []
+            for _ in range(count):
+                roll = random.uniform(0, total_w)
+                acc = 0.0
+                won_idx = 0
+                for idx, it in enumerate(cfg["items"]):
+                    acc += float(it["weight"])
+                    if roll <= acc:
+                        won_idx = idx
+                        break
+                won_item = cfg["items"][won_idx]
+                rolls.append({
+                    "wonIndex": won_idx,
+                    "wonItem": won_item,
+                    "payout": int(won_item["bsk"]),
+                })
 
-            won_item = cfg["items"][won_idx]
-            payout = int(won_item["bsk"])
-            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) - price + payout))
-            pl["rounds"] = int(pl.get("rounds") or 0) + 1
-            if payout >= price:
+            total_payout = sum(r["payout"] for r in rolls)
+            first_roll = rolls[0]
+            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) - total_cost + total_payout))
+            pl["rounds"] = int(pl.get("rounds") or 0) + count
+            if total_payout >= total_cost:
                 pl["wins"] = int(pl.get("wins") or 0) + 1
             pl["lastActive"] = int(_now())
             if user_obj is not None:
@@ -2071,25 +2088,30 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 user_obj["rounds"] = pl["rounds"]
                 user_obj["wins"] = pl["wins"]
 
-            if payout >= 500:
-                _push_live_event(
-                    st,
-                    _sanitize_public_nick(pl.get("nick")),
-                    cfg["name"],
-                    f"выбил {won_item['label']} в {cfg['name']}!",
-                    payout,
-                )
+            for r in rolls:
+                if r["payout"] >= 500:
+                    _push_live_event(
+                        st,
+                        _sanitize_public_nick(pl.get("nick")),
+                        cfg["name"],
+                        f"выбил {r['wonItem']['label']} в {cfg['name']}!",
+                        r["payout"],
+                    )
 
             save_state(st)
             return 200, {
                 "ok": True,
                 "caseId": case_id,
                 "caseName": cfg["name"],
+                "count": count,
                 "price": price,
-                "wonIndex": won_idx,
-                "wonItem": {k: v for k, v in won_item.items() if k != "weight"},
-                "payout": payout,
-                "delta": payout - price,
+                "totalCost": total_cost,
+                "wonIndex": first_roll["wonIndex"],
+                "wonItem": first_roll["wonItem"],
+                "payout": first_roll["payout"],
+                "totalPayout": total_payout,
+                "delta": total_payout - total_cost,
+                "results": rolls,
                 "balance": pl["balance"],
             }
 

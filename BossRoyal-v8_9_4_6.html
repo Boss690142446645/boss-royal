@@ -2306,7 +2306,16 @@
                                         <span id="case-active-sub" style="font-size:0.76rem;color:var(--text-muted);">Стоимость открытия: 50 BSK • Честный серверный RNG</span>
                                     </div>
                                 </div>
-                                <button type="button" class="btn btn-gold" id="case-open-btn" onclick="openSelectedCase()">🎁 Открыть за 50 BSK</button>
+                                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                                    <div class="chips-group" id="case-count-group" style="margin:0;">
+                                        <span style="font-size:0.76rem;color:var(--text-muted);font-weight:700;">Кол-во:</span>
+                                        <button type="button" class="bet-chip active" data-case-count="1" onclick="setCaseOpenCount(1, this)">1x</button>
+                                        <button type="button" class="bet-chip" data-case-count="3" onclick="setCaseOpenCount(3, this)">3x</button>
+                                        <button type="button" class="bet-chip" data-case-count="4" onclick="setCaseOpenCount(4, this)">4x</button>
+                                        <button type="button" class="bet-chip" data-case-count="5" onclick="setCaseOpenCount(5, this)">5x</button>
+                                    </div>
+                                    <button type="button" class="btn btn-gold" id="case-open-btn" onclick="openSelectedCase()">🎁 Открыть (1x • 50 BSK)</button>
+                                </div>
                             </div>
 
                             <div class="case-spinner-window" id="case-spinner-window">
@@ -2317,6 +2326,8 @@
                             <div class="table-message" id="case-result-banner" style="margin: 14px auto 0; max-width: 560px;">
                                 Выберите кейс и нажмите «Открыть»
                             </div>
+
+                            <div id="case-multi-results" style="display:none;margin:14px auto 0;max-width:720px;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:10px;"></div>
 
                             <div class="case-drops-grid" id="case-drops-pool"></div>
                         </div>
@@ -6272,8 +6283,33 @@
     };
 
     let selectedCaseId = 'starter';
+    let selectedCaseCount = 1;
     let caseSpinning = false;
     let caseIconsInitialized = false;
+
+    function updateCaseOpenButtonLabel() {
+        const cfg = CASES_CATALOG[selectedCaseId];
+        const btnEl = document.getElementById('case-open-btn');
+        if (!cfg || !btnEl) return;
+        const totalPrice = cfg.price * selectedCaseCount;
+        btnEl.textContent = `🎁 Открыть (${selectedCaseCount}x • ${totalPrice.toLocaleString('ru-RU')} BSK)`;
+    }
+
+    function setCaseOpenCount(cnt, btnEl) {
+        if (caseSpinning) return;
+        const n = Number(cnt);
+        if (![1, 3, 4, 5].includes(n)) return;
+        selectedCaseCount = n;
+        document.querySelectorAll('#case-count-group .bet-chip').forEach(b => b.classList.remove('active'));
+        if (btnEl) {
+            btnEl.classList.add('active');
+        } else {
+            const target = document.querySelector(`#case-count-group .bet-chip[data-case-count="${n}"]`);
+            if (target) target.classList.add('active');
+        }
+        playTone(520, 0.03, 'sine', 0.05);
+        updateCaseOpenButtonLabel();
+    }
 
     function initCaseStaticIcons() {
         ['starter', 'vip', 'jackpot', 'legend', 'mythic'].forEach(k => {
@@ -6389,7 +6425,7 @@
         if (iconEl) iconEl.innerHTML = CASE_SVG_ICONS[id] || '';
         if (titleEl) titleEl.textContent = cfg.name;
         if (subEl) subEl.textContent = `Стоимость открытия: ${cfg.price} BSK • Честный серверный RNG`;
-        if (btnEl) btnEl.textContent = `🎁 Открыть за ${cfg.price} BSK`;
+        updateCaseOpenButtonLabel();
 
         renderCaseDropsPool(cfg);
         renderCaseReelStrip(cfg.items, null);
@@ -6399,25 +6435,34 @@
         if (caseSpinning) return;
         const cfg = CASES_CATALOG[selectedCaseId];
         if (!cfg) return;
-        if (state.balance < cfg.price) {
-            document.getElementById('case-result-banner').textContent = `Недостаточно BSK (нужно ${cfg.price} BSK)`;
+        const count = [1, 3, 4, 5].includes(selectedCaseCount) ? selectedCaseCount : 1;
+        const totalCost = cfg.price * count;
+        if (state.balance < totalCost) {
+            document.getElementById('case-result-banner').textContent = `Недостаточно BSK (нужно ${totalCost.toLocaleString('ru-RU')} BSK за ${count}x)`;
             return;
         }
 
         caseSpinning = true;
         const openBtn = document.getElementById('case-open-btn');
+        const multiBox = document.getElementById('case-multi-results');
         if (openBtn) openBtn.disabled = true;
-        document.getElementById('case-result-banner').textContent = `Открываем ${cfg.name}...`;
+        if (multiBox) { multiBox.style.display = 'none'; multiBox.innerHTML = ''; }
+        document.getElementById('case-result-banner').textContent = `Открываем ${cfg.name} (${count}x)...`;
         playTone(460, 0.04, 'triangle', 0.07);
 
         try {
             const resp = await apiPost('/api/games/cases/open', {
                 playerId: getCurrentPlayerIdentity(),
-                caseId: cfg.id
+                caseId: cfg.id,
+                count: count
             });
 
-            const wonIdx = Math.max(0, Math.min(cfg.items.length - 1, Number(resp.wonIndex) || 0));
-            const winSlot = renderCaseReelStrip(cfg.items, wonIdx);
+            const rolls = Array.isArray(resp.results) && resp.results.length > 0
+                ? resp.results
+                : [{ wonIndex: Number(resp.wonIndex) || 0, wonItem: resp.wonItem || cfg.items[0], payout: Number(resp.payout) || 0 }];
+
+            const firstWonIdx = Math.max(0, Math.min(cfg.items.length - 1, Number(rolls[0].wonIndex) || 0));
+            const winSlot = renderCaseReelStrip(cfg.items, firstWonIdx);
             const winWindow = document.getElementById('case-spinner-window');
             const track = document.getElementById('case-spinner-track');
             const firstCard = track ? track.querySelector('.case-reel-card') : null;
@@ -6427,20 +6472,45 @@
             const jitter = (Math.random() - 0.5) * Math.min(18, cardW * 0.14);
             const targetOffset = Math.max(0, (winSlot * cardW) + (cardW / 2) - (winW / 2) - 12 + jitter);
 
-            await animateCaseTrackSmooth(track, targetOffset, 2250);
+            await animateCaseTrackSmooth(track, targetOffset, count > 1 ? 1450 : 2250);
 
             const winnerCard = track ? track.querySelector(`.case-reel-card[data-slot-index="${winSlot}"]`) : null;
             if (winnerCard) winnerCard.classList.add('is-winner');
 
-            const payout = Number(resp.payout) || cfg.items[wonIdx].bsk;
-            const delta = payout - cfg.price;
-            const label = resp.wonItem?.label || `${payout} BSK`;
+            const totalPayout = Number(resp.totalPayout) || rolls.reduce((s, r) => s + (Number(r.payout) || 0), 0);
+            const delta = totalPayout - totalCost;
 
-            document.getElementById('case-result-banner').textContent =
-                `Выпало ${label} в ${cfg.name}! Итог: ${delta >= 0 ? '+' + delta : delta} BSK`;
-            recordBetHistory(cfg.name, cfg.price, `${(payout / cfg.price).toFixed(2)}x`, delta);
-            if (payout >= cfg.price) playWinSound();
-            else playLoseSound();
+            if (count === 1) {
+                const payout = Number(rolls[0].payout) || 0;
+                const oneDelta = payout - cfg.price;
+                const label = rolls[0].wonItem?.label || `${payout} BSK`;
+                document.getElementById('case-result-banner').textContent =
+                    `Выпало ${label} в ${cfg.name}! Итог: ${oneDelta >= 0 ? '+' + oneDelta : oneDelta} BSK`;
+                recordBetHistory(cfg.name, cfg.price, `${(payout / cfg.price).toFixed(2)}x`, oneDelta);
+                if (payout >= cfg.price) playWinSound();
+                else playLoseSound();
+            } else {
+                document.getElementById('case-result-banner').textContent =
+                    `${cfg.name} (${count}x) → Сумма: ${totalPayout.toLocaleString('ru-RU')} BSK (Итог: ${delta >= 0 ? '+' + delta.toLocaleString('ru-RU') : delta.toLocaleString('ru-RU')} BSK)`;
+                if (multiBox) {
+                    multiBox.style.display = 'grid';
+                    multiBox.innerHTML = rolls.map((r, idx) => {
+                        const rar = r.wonItem?.rarity || 'common';
+                        const lbl = r.wonItem?.label || `${r.payout} BSK`;
+                        return `<div class="case-drop-card rarity-${rar}" style="text-align:center;padding:10px 8px;">
+                            <div style="font-size:0.7rem;color:var(--text-muted);font-weight:700;">КЕЙС #${idx + 1} • ${getRarityBadge(rar)}</div>
+                            <div style="font-size:0.95rem;font-weight:900;margin-top:4px;color:var(--text-main);">${lbl}</div>
+                        </div>`;
+                    }).join('');
+                }
+                recordBetHistory(`${cfg.name} (${count}x)`, totalCost, `${(totalPayout / totalCost).toFixed(2)}x`, delta);
+                if (totalPayout >= totalCost) playWinSound();
+                else playLoseSound();
+            }
+
+            if (typeof syncFromBackend === "function") {
+                try { await syncFromBackend(); } catch {}
+            }
         } catch (err) {
             document.getElementById('case-result-banner').textContent = err.message || 'Ошибка открытия кейса';
         } finally {
