@@ -4106,6 +4106,13 @@
         }
         if (id === 'stats-modal') { syncUI(); renderRealLeaderboardFromServer(lastLeaderboardCache); }
         if (id === 'settings-modal') { updateSettingsButtons(); }
+        if (id === 'bet-history-modal') {
+            renderBetHistoryModal();
+            if (typeof syncFromBackend === 'function') syncFromBackend();
+        }
+        if (id === 'orders-modal' && typeof renderOrdersHistory === 'function') {
+            renderOrdersHistory();
+        }
         document.getElementById(id).classList.add('open');
     }
 
