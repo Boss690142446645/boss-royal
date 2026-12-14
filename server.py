@@ -283,6 +283,40 @@ def _load_state_unlocked() -> dict:
     return _default_state()
 
 
+def _write_json_atomic(target: Path, payload: dict | list) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2)
+    tmp = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+    tmp.write_text(serialized, encoding="utf-8")
+    os.replace(tmp, target)
+
+
+def _sync_split_files(st: dict) -> None:
+    try:
+        accounts_payload = {
+            "users": st.get("users", {}),
+            "updatedAt": int(_now()),
+        }
+        levels_tops_payload = {
+            "players": st.get("players", {}),
+            "levelFormula": "dep_and_bank_tiers",
+            "updatedAt": int(_now()),
+        }
+        orders_sessions_payload = {
+            "orders": st.get("orders", {}),
+            "tokens": st.get("tokens", {}),
+            "tgOffset": st.get("tgOffset", 0),
+            "siteMode": st.get("siteMode", "open"),
+            "siteNotice": st.get("siteNotice", ""),
+            "updatedAt": int(_now()),
+        }
+        _write_json_atomic(DATA_DIR / "accounts_data.json", accounts_payload)
+        _write_json_atomic(DATA_DIR / "levels_tops_data.json", levels_tops_payload)
+        _write_json_atomic(DATA_DIR / "orders_sessions_data.json", orders_sessions_payload)
+    except Exception:
+        pass
+
+
 def save_state(st: dict) -> None:
     with _state_lock:
         now_ts = _now()
@@ -291,16 +325,14 @@ def save_state(st: dict) -> None:
                 k: v for k, v in st["tokens"].items()
                 if isinstance(v, dict) and float(v.get("exp", 0)) > now_ts
             }
-        serialized = json.dumps(st, ensure_ascii=False, indent=2)
-        tmp = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.tmp")
-        tmp.write_text(serialized, encoding="utf-8")
         try:
             if STATE_FILE.exists():
                 bak = STATE_FILE.with_name(f"{STATE_FILE.name}.bak")
                 bak.write_text(STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
         except Exception:
             pass
-        os.replace(tmp, STATE_FILE)
+        _write_json_atomic(STATE_FILE, st)
+        _sync_split_files(st)
         try:
             if LEGACY_STATE_FILE != STATE_FILE and LEGACY_STATE_FILE.exists():
                 LEGACY_STATE_FILE.write_text(serialized, encoding="utf-8")
