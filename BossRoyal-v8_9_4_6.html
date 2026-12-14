@@ -4154,6 +4154,7 @@
             state.rounds = mergedRounds;
             state.wins = mergedWins;
 
+            window._brJustLoggedInAt = Date.now();
             _prevRenderedBalance = null;
             _prevRenderedLevel = null;
             updateAuthUI(normalizedUser);
@@ -4955,36 +4956,64 @@
                 localStorage.setItem('br_current_user', currentUserEmail);
                 setSavedSessionProfile(data.user);
                 const users = getUsersMap();
+                const _syncBal = typeof data.balance === 'number' ? Math.max(0, Math.floor(data.balance)) : state.balance;
+                const _syncDep = Math.max(
+                    typeof data.totalDepositedBsk === 'number' ? Math.max(0, Math.floor(data.totalDepositedBsk)) : 0,
+                    Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].totalDepositedBsk) || 0) || 0)),
+                    Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0))
+                );
+                const _syncBank = Math.max(
+                    typeof data.totalBankBsk === 'number' ? Math.max(0, Math.floor(data.totalBankBsk)) : 0,
+                    Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].totalBankBsk) || 0) || 0)),
+                    Math.max(0, Math.floor(Number(state.totalBankBsk) || 0)),
+                    _syncDep + _syncBal
+                );
+                const _syncPeak = Math.max(
+                    typeof data.peakBankBsk === 'number' ? Math.max(0, Math.floor(data.peakBankBsk)) : 0,
+                    Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].peakBankBsk) || 0) || 0)),
+                    Math.max(0, Math.floor(Number(state.peakBankBsk) || 0)),
+                    _syncBank
+                );
                 users[currentUserEmail] = {
                     ...(users[currentUserEmail] || {}),
                     email: currentUserEmail,
                     nick: data.user.nick || currentUserEmail.split('@')[0],
-                    balance: typeof data.balance === 'number' ? data.balance : state.balance,
+                    balance: _syncBal,
                     welcomeClaimed: typeof data.welcomeClaimed === 'boolean' ? data.welcomeClaimed : state.welcomeClaimed,
-                    totalDepositedBsk: Math.max(
-                        typeof data.totalDepositedBsk === 'number' ? Math.max(0, Math.floor(data.totalDepositedBsk)) : 0,
-                        Math.max(0, Math.floor(Number((users[currentUserEmail] && users[currentUserEmail].totalDepositedBsk) || 0) || 0)),
-                        Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0))
-                    ),
+                    totalDepositedBsk: _syncDep,
+                    totalBankBsk: _syncBank,
+                    peakBankBsk: _syncPeak,
                     rounds: typeof data.rounds === 'number' ? data.rounds : state.rounds,
                     wins: typeof data.wins === 'number' ? data.wins : state.wins
                 };
+                state.totalBankBsk = _syncBank;
+                state.peakBankBsk = _syncPeak;
                 saveUsersMap(users);
                 updateAuthUI(data.user);
             } else if (!data.authenticated) {
-                window._brServerAuthenticated = false;
-                currentUserEmail = null;
-                try {
-                    localStorage.removeItem('br_current_user');
-                    localStorage.removeItem('br_session_token');
-                    localStorage.removeItem('br_saved_session_profile');
-                } catch {}
-                setSessionToken('');
-                setSavedSessionProfile(null);
-                state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, totalBankBsk: 0, peakBankBsk: 0, rounds: 0, wins: 0 };
-                updateAuthUI(null);
-                syncUI();
-                updateAuthGateVisibility();
+                const recentLogin = (Date.now() - Number(window._brJustLoggedInAt || 0)) < 12000;
+                const activeTok = getSessionToken();
+                const prof = getSavedSessionProfile();
+                if (!window._brManualLogout && activeTok && recentLogin && (currentUserEmail || (prof && prof.email))) {
+                    const keepEmail = currentUserEmail || String(prof.email).toLowerCase();
+                    currentUserEmail = keepEmail;
+                    updateAuthUI({ email: keepEmail, nick: (prof && prof.nick) || keepEmail.split('@')[0] });
+                    updateAuthGateVisibility();
+                } else {
+                    window._brServerAuthenticated = false;
+                    currentUserEmail = null;
+                    try {
+                        localStorage.removeItem('br_current_user');
+                        localStorage.removeItem('br_session_token');
+                        localStorage.removeItem('br_saved_session_profile');
+                    } catch {}
+                    setSessionToken('');
+                    setSavedSessionProfile(null);
+                    state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, totalBankBsk: 0, peakBankBsk: 0, rounds: 0, wins: 0 };
+                    updateAuthUI(null);
+                    syncUI();
+                    updateAuthGateVisibility();
+                }
             }
             let _didStateUpdate = false;
             const _srvMatchesCurrentUser = Boolean(
