@@ -2345,7 +2345,71 @@
             border-color: var(--accent);
             color: var(--accent);
         }
-</style>
+
+        .br-eq-bars {
+            display: none;
+            align-items: flex-end;
+            gap: 2px;
+            height: 11px;
+            margin-left: 4px;
+        }
+        #hdr-playlist-btn.is-playing .br-eq-bars {
+            display: inline-flex;
+        }
+        .br-eq-bars i {
+            display: block;
+            width: 2.5px;
+            height: 4px;
+            background: var(--accent);
+            border-radius: 2px;
+            animation: brEqPulse 0.7s ease-in-out infinite alternate;
+        }
+        .br-eq-bars i:nth-child(2) { animation-delay: 0.2s; }
+        .br-eq-bars i:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes brEqPulse {
+            0% { height: 3px; }
+            100% { height: 11px; }
+        }
+        .br-bh-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .br-bh-chip {
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: var(--bg-body);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .br-bh-chip.active, .br-bh-chip:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(245, 185, 66, 0.12);
+        }
+        @media (max-width: 600px) {
+            .modal-box {
+                padding: 16px 14px;
+                max-width: 96vw;
+            }
+            .orders-list-box {
+                overflow-x: auto;
+            }
+            .bet-hist-row {
+                gap: 8px;
+                font-size: 0.78rem;
+            }
+            .bet-chip {
+                padding: 6px 9px;
+                font-size: 0.74rem;
+            }
+        }
+    </style>
 </head>
 <body>
 <div id="br-auth-gate" style="position:fixed;inset:0;z-index:10000;background:radial-gradient(circle at top,#162033 0%,#070a0f 72%);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;">
@@ -2486,7 +2550,7 @@
                     <button class="btn btn-green" style="padding: 7px 11px;" onclick="openModal('deposit-modal')" data-i18n="btn_deposit">Пополнить</button>
                     <button class="btn btn-gold" style="padding: 7px 11px;" onclick="openModal('withdraw-modal')" data-i18n="btn_withdraw">Вывод</button>
                 </div>
-                <button class="btn btn-dark" onclick="openModal('playlist-modal')" title="Плейлист и музыка">🎵</button>
+                <button class="btn btn-dark" id="hdr-playlist-btn" onclick="openModal('playlist-modal')" title="Плейлист и музыка">🎵 <span class="br-eq-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
                 <button class="btn btn-dark" onclick="openModal('auth-modal')" title="Аккаунт">👤</button>
                 <button class="btn btn-dark" onclick="openModal('settings-modal')" title="Настройки">⚙️</button>
             </div>
@@ -2837,6 +2901,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'bj')">10</button>
                             <button class="bet-chip" onclick="pickBet(25, this, 'bj')">25</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'bj')">50</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('bj', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('bj', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'bj')">MAX</button>
                             <input type="number" id="custom-bet-bj" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('bj', this.value)">
                             <button type="button" class="bet-mod-btn" onclick="modBet('bj', 'half')" title="Половина ставки">/2</button>
@@ -2900,6 +2966,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'roul')">10</button>
                             <button class="bet-chip" onclick="pickBet(25, this, 'roul')">25</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'roul')">50</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('roul', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('roul', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'roul')">MAX</button>
                             <input type="number" id="custom-bet-roul" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('roul', this.value)">
                             <button type="button" class="bet-mod-btn" onclick="modBet('roul', 'half')" title="Половина ставки">/2</button>
@@ -2958,7 +3026,9 @@
                                 <button class="bet-chip active" onclick="pickBet(10, this, 'mines')">10</button>
                                 <button class="bet-chip" onclick="pickBet(25, this, 'mines')">25</button>
                                 <button class="bet-chip" onclick="pickBet(50, this, 'mines')">50</button>
-                                <button class="bet-chip" onclick="pickAllIn(this, 'mines')">MAX</button>
+                                <button type="button" class="bet-chip" onclick="adjustBetMultiplier('mines', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('mines', 2)">x2</button>
+                            <button class="bet-chip" onclick="pickAllIn(this, 'mines')">MAX</button>
                                 <input type="number" id="custom-bet-mines" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('mines', this.value)">
                             <button type="button" class="bet-mod-btn" onclick="modBet('mines', 'half')" title="Половина ставки">/2</button>
                             <button type="button" class="bet-mod-btn" onclick="modBet('mines', 'double')" title="Удвоить ставку">x2</button>
@@ -3005,6 +3075,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'crash')">10</button>
                             <button class="bet-chip" onclick="pickBet(25, this, 'crash')">25</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'crash')">50</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('crash', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('crash', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'crash')">MAX</button>
                             <input type="number" id="custom-bet-crash" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('crash', this.value)">
                             <button type="button" class="bet-mod-btn" onclick="modBet('crash', 'half')" title="Половина ставки">/2</button>
@@ -3070,6 +3142,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'vault')">10</button>
                             <button class="bet-chip" onclick="pickBet(25, this, 'vault')">25</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'vault')">50</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('vault', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('vault', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'vault')">MAX</button>
                             <input type="number" id="custom-bet-vault" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('vault', this.value)">
                             <button type="button" class="bet-mod-btn" onclick="modBet('vault', 'half')" title="Половина ставки">/2</button>
@@ -3135,6 +3209,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'hilo')">10</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'hilo')">50</button>
                             <button class="bet-chip" onclick="pickBet(100, this, 'hilo')">100</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('hilo', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('hilo', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'hilo')">MAX</button>
                             <input type="number" id="custom-bet-hilo" class="custom-bet-input" min="1" placeholder="Своя" oninput="sanitizePositiveInput(this, true); setCustomBet('hilo', this.value)">
                         </div>
@@ -3174,6 +3250,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'tower')">10</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'tower')">50</button>
                             <button class="bet-chip" onclick="pickBet(100, this, 'tower')">100</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('tower', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('tower', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'tower')">MAX</button>
                             <input type="number" id="custom-bet-tower" class="custom-bet-input" min="1" placeholder="Своя" oninput="sanitizePositiveInput(this, true); setCustomBet('tower', this.value)">
                         </div>
@@ -3239,6 +3317,8 @@
                             <button class="bet-chip active" onclick="pickBet(10, this, 'slots')">10</button>
                             <button class="bet-chip" onclick="pickBet(25, this, 'slots')">25</button>
                             <button class="bet-chip" onclick="pickBet(50, this, 'slots')">50</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('slots', 0.5)">1/2</button>
+                            <button type="button" class="bet-chip" onclick="adjustBetMultiplier('slots', 2)">x2</button>
                             <button class="bet-chip" onclick="pickAllIn(this, 'slots')">MAX</button>
                             <input type="number" id="custom-bet-slots" class="custom-bet-input" min="1" placeholder="Своя" title="Введите свою ставку" oninput="sanitizePositiveInput(this, true); setCustomBet('slots', this.value)">
                             <button type="button" class="bet-mod-btn" onclick="modBet('slots', 'half')" title="Половина ставки">/2</button>
@@ -3287,9 +3367,17 @@
                 <h3>История ставок</h3>
                 <button class="modal-close" onclick="closeModal('bet-history-modal')">&times;</button>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
                 <span style="font-size:0.76rem;color:var(--text-muted);">Последние 50 раундов аккаунта</span>
                 <button type="button" class="btn btn-dark" style="padding:5px 10px;font-size:0.72rem;" onclick="clearBetHistory()">Очистить</button>
+            </div>
+            <div class="br-bh-filters" id="bh-filter-bar">
+                <button type="button" class="br-bh-chip active" onclick="setBetHistoryFilter('all', this)">Все</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('crash', this)">Crash</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('mines', this)">Mines</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('vault', this)">Vault</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('cases', this)">Кейсы</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('roul', this)">Рулетка</button>
             </div>
             <div id="bet-history-list" class="orders-list-box"></div>
         </div>
@@ -3514,9 +3602,15 @@
                 <div style="font-size: 0.72rem; color: var(--text-muted);">Каждые 500 BSK пополнений повышают уровень аккаунта.</div>
             </div>
 
-            <div class="info-list" style="margin-bottom: 16px;">
+            <div class="info-list" style="margin-bottom: 14px;">
                 <p>Сыграно игр: <strong id="st-rounds">0</strong> • Побед: <strong id="st-wins" style="color: var(--success);">0</strong></p>
-                <p>Баланс: <strong id="st-bal">0 BSK</strong></p>
+                <p>Текущий баланс: <strong id="st-bal">0 BSK</strong> • Общий банк: <strong id="st-total-bank" style="color: var(--accent);">0 BSK</strong></p>
+                <p>Макс. занос: <strong id="st-max-win" style="color: var(--success);">0 BSK</strong> • Любимая игра: <strong id="st-fav-game">—</strong></p>
+            </div>
+
+            <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px;">
+                <div style="font-size: 0.82rem; font-weight: 800; color: var(--accent); margin-bottom: 8px;">🏅 Достижения аккаунта</div>
+                <div id="st-achievements-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
 
             <h4 style="font-size: 0.85rem; margin-bottom: 8px; color: var(--accent);" data-i18n="top_title">🏆 Топ игроков</h4>
@@ -3749,6 +3843,8 @@
         balance: 0,
         welcomeClaimed: false,
         totalDepositedBsk: 0,
+        totalBankBsk: 0,
+        peakBankBsk: 0,
         rounds: 0,
         wins: 0
     };
@@ -4207,8 +4303,15 @@
         };
     }
 
+    function getEffectiveBankForLevel() {
+        const dep = Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0));
+        const tb = Math.max(0, Math.floor(Number(state.totalBankBsk) || 0));
+        const bal = Math.max(0, Math.floor(Number(state.balance) || 0));
+        return Math.max(dep, tb, dep + bal);
+    }
+
     function getAccountLevel() {
-        return getLevelProgressInfo(state.totalDepositedBsk).lvl;
+        return getLevelProgressInfo(getEffectiveBankForLevel()).lvl;
     }
 
     function getWelcomeScopeKey() {
@@ -4540,6 +4643,8 @@
         document.getElementById('theme-btn').textContent = isDark ? '🌙 Темная' : '☀️ Светлая';
         document.getElementById('sfx-btn').textContent = sfxEnabled ? '🔊 Вкл' : '🔇 Выкл';
         document.getElementById('music-btn').textContent = musicEnabled ? '⏸ Пауза' : '🎵 Вкл';
+        const hdrPlBtn = document.getElementById('hdr-playlist-btn');
+        if (hdrPlBtn) hdrPlBtn.classList.toggle('is-playing', Boolean(musicEnabled));
         renderCasinoPlaylistUI();
     }
 
@@ -4566,7 +4671,9 @@
 
     function syncUI() {
         saveUserState();
-        const lvlInfo = getLevelProgressInfo(state.totalDepositedBsk);
+        state.totalBankBsk = Math.max(Math.floor(Number(state.totalBankBsk) || 0), Math.floor(Number(state.totalDepositedBsk) || 0) + Math.floor(Number(state.balance) || 0));
+        state.peakBankBsk = Math.max(Math.floor(Number(state.peakBankBsk) || 0), state.totalBankBsk);
+        const lvlInfo = getLevelProgressInfo(getEffectiveBankForLevel());
         const lvl = lvlInfo.lvl;
         const progInLvl = lvlInfo.progInLvl;
         const stepNeed = lvlInfo.stepNeed;
@@ -4590,7 +4697,8 @@
         document.getElementById('st-lvl-bar').style.width = pct + '%';
         document.getElementById('st-rounds').textContent = state.rounds;
         document.getElementById('st-wins').textContent = state.wins;
-        document.getElementById('st-bal').textContent = `${state.balance} BSK`;
+        document.getElementById('st-bal').textContent = `${state.balance.toLocaleString('ru-RU')} BSK`;
+        if (typeof renderExtendedStatsAndAchievements === 'function') renderExtendedStatsAndAchievements();
 
         const claimedState = isWelcomeClaimedLocal();
         state.welcomeClaimed = claimedState;
@@ -4880,6 +4988,18 @@
                     : 0;
                 state.totalDepositedBsk = Math.max(srvDep, curDep, storedDep);
                 _didStateUpdate = true;
+            }
+            if (_canApplyServerStats && typeof data.totalBankBsk === 'number') {
+                state.totalBankBsk = Math.max(0, Math.floor(data.totalBankBsk), Math.floor(Number(state.totalBankBsk) || 0), state.totalDepositedBsk + state.balance);
+                _didStateUpdate = true;
+            } else {
+                state.totalBankBsk = Math.max(Math.floor(Number(state.totalBankBsk) || 0), state.totalDepositedBsk + state.balance);
+            }
+            if (_canApplyServerStats && typeof data.peakBankBsk === 'number') {
+                state.peakBankBsk = Math.max(0, Math.floor(data.peakBankBsk), Math.floor(Number(state.peakBankBsk) || 0), state.totalBankBsk);
+                _didStateUpdate = true;
+            } else {
+                state.peakBankBsk = Math.max(Math.floor(Number(state.peakBankBsk) || 0), state.totalBankBsk);
             }
             if (_canApplyServerStats && typeof data.welcomeClaimed === 'boolean') {
                 const localAlreadyClaimed = isWelcomeClaimedLocal();
@@ -5387,12 +5507,33 @@
         renderBetHistoryModal();
     }
 
+    let _betHistoryFilter = 'all';
+
+    function setBetHistoryFilter(filterKey, btnEl) {
+        _betHistoryFilter = filterKey || 'all';
+        document.querySelectorAll('#bh-filter-bar .br-bh-chip').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        renderBetHistoryModal();
+    }
+
+    function _matchesBetHistoryFilter(gameStr, filterKey) {
+        if (!filterKey || filterKey === 'all') return true;
+        const g = String(gameStr || '').toLowerCase();
+        if (filterKey === 'crash') return g.includes('crash') || g.includes('краш');
+        if (filterKey === 'mines') return g.includes('mine') || g.includes('мин');
+        if (filterKey === 'vault') return g.includes('vault') || g.includes('сейф');
+        if (filterKey === 'cases') return g.includes('case') || g.includes('кейс');
+        if (filterKey === 'roul') return g.includes('roul') || g.includes('рулет');
+        return true;
+    }
+
     function renderBetHistoryModal() {
         const box = document.getElementById('bet-history-list');
         if (!box) return;
-        const list = getBetHistoryList();
+        const rawList = getBetHistoryList();
+        const list = rawList.filter(item => _matchesBetHistoryFilter(item.game, _betHistoryFilter));
         if (!list.length) {
-            box.innerHTML = `<div style="font-size:0.78rem;color:var(--text-muted);padding:8px 2px;">История ставок пока пуста. Сыграйте любой раунд!</div>`;
+            box.innerHTML = `<div style="font-size:0.78rem;color:var(--text-muted);padding:8px 2px;">Нет записей по выбранному фильтру. Сыграйте раунд!</div>`;
             return;
         }
         box.innerHTML = list.map(item => {
@@ -5400,16 +5541,92 @@
             const isPush = item.delta === 0;
             const clr = isWin ? 'var(--success)' : (isPush ? 'var(--text-muted)' : 'var(--danger)');
             const sign = item.delta > 0 ? `+${item.delta}` : `${item.delta}`;
+            const outcomeLabel = isWin ? 'Победа' : (isPush ? 'Ничья' : 'Проигрыш');
             return `
                 <div class="bet-hist-row">
                     <div>
                         <strong style="color:var(--text-main);">${escapeHtml(item.game)}</strong>
-                        <span style="display:block;font-size:0.68rem;color:var(--text-muted);">Ставка: ${item.stake} BSK • Коэф: ${escapeHtml(item.mult)} • ${escapeHtml(item.time)}</span>
+                        <span style="display:block;font-size:0.68rem;color:var(--text-muted);">Ставка: ${item.stake} BSK • Коэф: ${escapeHtml(item.mult)} • ${outcomeLabel} • ${escapeHtml(item.time)}</span>
                     </div>
-                    <strong style="color:${clr};font-size:0.84rem;">${sign} BSK</strong>
+                    <strong style="color:${clr};font-size:0.84rem;white-space:nowrap;">${sign} BSK</strong>
                 </div>
             `;
         }).join('');
+    }
+
+    function renderExtendedStatsAndAchievements() {
+        const list = getBetHistoryList();
+        const bankEl = document.getElementById('st-total-bank');
+        const maxWinEl = document.getElementById('st-max-win');
+        const favEl = document.getElementById('st-fav-game');
+        const achEl = document.getElementById('st-achievements-list');
+
+        const bankVal = Math.max(0, Math.floor(Number(state.totalBankBsk) || (Number(state.totalDepositedBsk) || 0) + (Number(state.balance) || 0)));
+        if (bankEl) bankEl.textContent = `${bankVal.toLocaleString('ru-RU')} BSK`;
+
+        let maxWin = 0;
+        const freq = {};
+        let hasCrash5x = false;
+        let caseOpens = 0;
+
+        for (const it of list) {
+            const d = Math.floor(Number(it.delta) || 0);
+            if (d > maxWin) maxWin = d;
+            const gName = String(it.game || '').trim();
+            if (gName) freq[gName] = (freq[gName] || 0) + 1;
+            const gl = gName.toLowerCase();
+            const multNum = parseFloat(String(it.mult || '').replace(/[^0-9.]/g, '')) || 0;
+            if ((gl.includes('crash') || gl.includes('краш')) && d > 0 && multNum >= 5) {
+                hasCrash5x = true;
+            }
+            if (gl.includes('case') || gl.includes('кейс')) {
+                caseOpens += 1;
+            }
+        }
+
+        if (maxWinEl) maxWinEl.textContent = `${maxWin.toLocaleString('ru-RU')} BSK`;
+        let favGame = '—';
+        let bestCnt = 0;
+        for (const [k, v] of Object.entries(freq)) {
+            if (v > bestCnt) {
+                bestCnt = v;
+                favGame = k;
+            }
+        }
+        if (favEl) favEl.textContent = favGame;
+
+        if (achEl) {
+            const roundsNow = Math.max(0, Math.floor(Number(state.rounds) || 0));
+            const achs = [
+                {
+                    title: '🎯 Новичок азарта',
+                    desc: 'Сыграть 10 раундов в любых играх',
+                    done: roundsNow >= 10,
+                    prog: `${Math.min(10, roundsNow)}/10`
+                },
+                {
+                    title: '🚀 Охотник за иксами',
+                    desc: 'Забрать выигрыш с x5.00+ в Royal Crash',
+                    done: hasCrash5x,
+                    prog: hasCrash5x ? 'Выполнено' : 'x5.00+'
+                },
+                {
+                    title: '🎁 Коллекционер кейсов',
+                    desc: 'Открыть 3 кейса в разделе Кейсы',
+                    done: caseOpens >= 3,
+                    prog: `${Math.min(3, caseOpens)}/3`
+                }
+            ];
+            achEl.innerHTML = achs.map(a => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(15,23,42,0.7);border:1px solid ${a.done ? 'rgba(34,197,94,0.45)' : 'rgba(148,163,184,0.16)'};">
+                    <div>
+                        <div style="font-size:0.76rem;font-weight:800;color:${a.done ? 'var(--success)' : 'var(--text-main)'};">${a.title}</div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);">${a.desc}</div>
+                    </div>
+                    <span style="font-size:0.7rem;font-weight:800;padding:3px 8px;border-radius:999px;background:${a.done ? 'rgba(34,197,94,0.16)' : 'rgba(245,185,66,0.12)'};color:${a.done ? 'var(--success)' : 'var(--accent)'};white-space:nowrap;">${a.done ? '✔ ' + a.prog : a.prog}</span>
+                </div>
+            `).join('');
+        }
     }
 
     
@@ -5587,6 +5804,43 @@
         document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
         if (game === 'dice') renderVaultStage();
     }
+
+    function adjustBetMultiplier(game, factor) {
+        const cur = Math.max(1, Math.floor(Number(bets[game]) || 10));
+        const maxAvail = Math.max(1, Math.floor(Number(state.balance) || 0));
+        let nextVal = factor < 1 ? Math.max(1, Math.floor(cur * factor)) : Math.max(1, Math.floor(cur * factor));
+        if (state.balance > 0) nextVal = Math.min(maxAvail, nextVal);
+        bets[game] = nextVal;
+        const inp = document.getElementById('custom-bet-' + game);
+        if (inp) inp.value = nextVal;
+        document.querySelectorAll(`[data-bet-group="${game}"] .bet-chip`).forEach(c => c.classList.remove('active'));
+        playTone(factor >= 1 ? 520 : 390, 0.03, 'sine', 0.04);
+        if (game === 'dice' || game === 'vault') renderVaultStage();
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code !== 'Space') return;
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (document.querySelector('.modal-backdrop.open')) return;
+        const crashView = document.getElementById('view-crash');
+        if (crashView && crashView.classList.contains('active')) {
+            const btn = document.getElementById('crash-action-btn');
+            if (btn && !btn.disabled) {
+                e.preventDefault();
+                btn.click();
+            }
+            return;
+        }
+        const vaultView = document.getElementById('view-vault');
+        if (vaultView && vaultView.classList.contains('active')) {
+            const btn = document.getElementById('vault-action-btn');
+            if (btn && !btn.disabled) {
+                e.preventDefault();
+                btn.click();
+            }
+        }
+    });
 
     function pickAllIn(el, game) {
         if (state.balance <= 0) return;

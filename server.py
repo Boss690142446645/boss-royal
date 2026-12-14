@@ -285,6 +285,12 @@ def _load_state_unlocked() -> dict:
 
 def save_state(st: dict) -> None:
     with _state_lock:
+        now_ts = _now()
+        if isinstance(st.get("tokens"), dict):
+            st["tokens"] = {
+                k: v for k, v in st["tokens"].items()
+                if isinstance(v, dict) and float(v.get("exp", 0)) > now_ts
+            }
         serialized = json.dumps(st, ensure_ascii=False, indent=2)
         tmp = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.tmp")
         tmp.write_text(serialized, encoding="utf-8")
@@ -1248,6 +1254,9 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "balance": pl["balance"],
                 "welcomeClaimed": pl["welcomeClaimed"],
                 "totalDepositedBsk": pl["totalDepositedBsk"],
+                "totalBankBsk": max(int(pl.get("totalBankBsk", 0)), int(pl.get("totalDepositedBsk", 0)) + int(pl.get("balance", 0))),
+                "peakBankBsk": max(int(pl.get("peakBankBsk", 0)), int(pl.get("totalBankBsk", 0)), int(pl.get("balance", 0))),
+                "level": _calc_account_level(max(int(pl.get("totalDepositedBsk", 0)), int(pl.get("totalBankBsk", 0)), int(pl.get("totalDepositedBsk", 0)) + int(pl.get("balance", 0)))),
                 "rounds": pl["rounds"],
                 "wins": pl["wins"],
             }
