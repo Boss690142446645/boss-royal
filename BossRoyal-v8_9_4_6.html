@@ -4109,6 +4109,18 @@
             const mergedWins = typeof resp.wins === 'number'
                 ? Math.max(0, Math.floor(resp.wins))
                 : (isRegister ? 0 : (Number(state.wins) || 0));
+            const mergedBank = Math.max(
+                0,
+                typeof resp.totalBankBsk === 'number' ? Math.floor(resp.totalBankBsk) : 0,
+                Math.floor(Number((users[email] && users[email].totalBankBsk) || 0) || 0),
+                mergedDep + mergedBalance
+            );
+            const mergedPeak = Math.max(
+                0,
+                typeof resp.peakBankBsk === 'number' ? Math.floor(resp.peakBankBsk) : 0,
+                Math.floor(Number((users[email] && users[email].peakBankBsk) || 0) || 0),
+                mergedBank
+            );
 
             users[email] = {
                 ...(isRegister ? {} : (users[email] || {})),
@@ -4117,6 +4129,8 @@
                 balance: mergedBalance,
                 welcomeClaimed: mergedWelcome,
                 totalDepositedBsk: mergedDep,
+                totalBankBsk: mergedBank,
+                peakBankBsk: mergedPeak,
                 rounds: mergedRounds,
                 wins: mergedWins
             };
@@ -4132,6 +4146,8 @@
                 }
             } catch {}
             state.totalDepositedBsk = mergedDep;
+            state.totalBankBsk = mergedBank;
+            state.peakBankBsk = mergedPeak;
             state.rounds = mergedRounds;
             state.wins = mergedWins;
 

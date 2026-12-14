@@ -1433,6 +1433,18 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                         return 429, {"ok": False, "error": f"Слишком много неверных попыток. Вход заблокирован на {locked_sec} сек."}
                     return 401, {"ok": False, "error": "Неверный пароль."}
                 _clear_login_failures(lock_key)
+                for pl_rec in st.get("players", {}).values():
+                    if isinstance(pl_rec, dict) and str(pl_rec.get("email") or "").strip().lower() == email:
+                        u["balance"] = min(MAX_BALANCE, max(int(u.get("balance", 0)), int(pl_rec.get("balance", 0))))
+                        u["totalDepositedBsk"] = max(int(u.get("totalDepositedBsk", 0)), int(pl_rec.get("totalDepositedBsk", 0)))
+                        u["totalBankBsk"] = min(MAX_BALANCE * 4, max(int(u.get("totalBankBsk", 0)), int(pl_rec.get("totalBankBsk", 0)), int(u["totalDepositedBsk"]) + int(u["balance"])))
+                        u["peakBankBsk"] = min(MAX_BALANCE * 4, max(int(u.get("peakBankBsk", 0)), int(pl_rec.get("peakBankBsk", 0)), int(u["totalBankBsk"])))
+                        u["rounds"] = max(int(u.get("rounds", 0)), int(pl_rec.get("rounds", 0)))
+                        u["wins"] = max(int(u.get("wins", 0)), int(pl_rec.get("wins", 0)))
+                        if pl_rec.get("welcomeClaimed"):
+                            u["welcomeClaimed"] = True
+                u["totalBankBsk"] = min(MAX_BALANCE * 4, max(int(u.get("totalBankBsk", 0)), int(u.get("totalDepositedBsk", 0)) + int(u.get("balance", 0))))
+                u["peakBankBsk"] = min(MAX_BALANCE * 4, max(int(u.get("peakBankBsk", 0)), int(u["totalBankBsk"])))
                 c_bal = min(MAX_BALANCE, max(0, int(body.get("clientBalance") or 0)))
                 c_dep = max(0, int(body.get("clientTotalDepositedBsk") or 0))
                 c_rounds = max(0, int(body.get("clientRounds") or 0))
@@ -1460,8 +1472,12 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     "balance": pl["balance"],
                     "welcomeClaimed": pl["welcomeClaimed"],
                     "totalDepositedBsk": pl["totalDepositedBsk"],
+                    "totalBankBsk": pl.get("totalBankBsk", max(int(pl.get("totalDepositedBsk", 0)), int(u.get("totalBankBsk", 0)))),
+                    "peakBankBsk": pl.get("peakBankBsk", max(int(pl.get("peakBankBsk", 0)), int(u.get("peakBankBsk", 0)))),
+                    "level": _calc_account_level(max(int(pl.get("totalDepositedBsk", 0)), int(pl.get("totalBankBsk", 0)), int(u.get("totalBankBsk", 0)))),
                     "rounds": pl["rounds"],
                     "wins": pl["wins"],
+                    "betHistory": (u.get("betHistory") or [])[:50],
                 }
 
         if path == "/api/sync" and isinstance(body, dict):
