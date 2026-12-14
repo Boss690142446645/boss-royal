@@ -855,14 +855,19 @@ def _tg_polling_loop() -> None:
 def get_or_create_player(st: dict, player_id: str, nick: str | None = None, email: str | None = None) -> dict:
     clean_id = (player_id or "Guest_anon").strip()[:80]
     players = st.setdefault("players", {})
+    inferred_email = (email or "").strip().lower()
+    if not inferred_email and "(" in clean_id and ")" in clean_id:
+        inside = clean_id[clean_id.rfind("(") + 1 : clean_id.rfind(")")].strip().lower()
+        if "@" in inside and "." in inside.split("@")[-1]:
+            inferred_email = inside
     if clean_id not in players:
-        players[clean_id] = _default_player(clean_id, nick=nick, email=email)
+        players[clean_id] = _default_player(clean_id, nick=nick, email=inferred_email or None)
     pl = players[clean_id]
     pl["lastActive"] = int(_now())
     if nick and not pl.get("email"):
         pl["nick"] = nick.strip()[:24]
-    if email:
-        pl["email"] = email.strip().lower()
+    if inferred_email:
+        pl["email"] = inferred_email
     return pl
 
 

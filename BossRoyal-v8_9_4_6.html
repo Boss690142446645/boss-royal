@@ -4075,8 +4075,11 @@
                 }
             }
 
-            if (resp.token) window._brManualLogout = false;
+            if (resp.token) {
+                window._brManualLogout = false;
+                window._brServerAuthenticated = true;
                 setSessionToken(resp.token);
+            }
             currentUserEmail = email;
             localStorage.setItem('br_current_user', email);
             const normalizedUser = resp.user
@@ -4155,10 +4158,17 @@
             _prevRenderedLevel = null;
             updateAuthUI(normalizedUser);
             syncUI();
-            await syncFromBackend();
+            updateAuthGateVisibility();
+            try {
+                await syncFromBackend();
+            } catch {}
             closeModal('auth-modal');
+            updateAuthGateVisibility();
         } catch (err) {
-            msgEl.textContent = err.message || 'Ошибка авторизации';
+            const errMsg = (err && err.message) ? err.message : 'Ошибка авторизации';
+            if (msgEl) msgEl.textContent = errMsg;
+            const gateMsgEl = document.getElementById('gate-auth-msg');
+            if (gateMsgEl) gateMsgEl.textContent = errMsg;
         }
     }
 
