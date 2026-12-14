@@ -4153,7 +4153,8 @@
         const gate = document.getElementById('br-auth-gate');
         if (!gate) return;
         const hasToken = Boolean(getSessionToken());
-        const isLoggedIn = Boolean(currentUserEmail && hasToken && !window._brManualLogout);
+        const srvAuthed = window._brServerAuthenticated !== false;
+        const isLoggedIn = Boolean(currentUserEmail && hasToken && !window._brManualLogout && srvAuthed);
         gate.style.display = isLoggedIn ? 'none' : 'flex';
         document.body.style.overflow = isLoggedIn ? '' : 'hidden';
     }
@@ -4923,6 +4924,7 @@
             }
 
             if (data.authenticated && data.user && data.user.email) {
+                window._brServerAuthenticated = true;
                 currentUserEmail = String(data.user.email).toLowerCase();
                 localStorage.setItem('br_current_user', currentUserEmail);
                 setSavedSessionProfile(data.user);
@@ -4944,27 +4946,19 @@
                 saveUsersMap(users);
                 updateAuthUI(data.user);
             } else if (!data.authenticated) {
-                const activeTok = getSessionToken();
-                const prof = getSavedSessionProfile();
-                if (!window._brManualLogout && activeTok && (currentUserEmail || (prof && prof.email))) {
-                    const emailToKeep = currentUserEmail || String(prof.email).toLowerCase();
-                    currentUserEmail = emailToKeep;
-                    updateAuthUI({ email: emailToKeep, nick: (prof && prof.nick) || emailToKeep.split('@')[0] });
-                    updateAuthGateVisibility();
-                } else {
-                    currentUserEmail = null;
-                    try {
-                        localStorage.removeItem('br_current_user');
-                        localStorage.removeItem('br_session_token');
-                        localStorage.removeItem('br_saved_session_profile');
-                    } catch {}
-                    setSessionToken('');
-                    setSavedSessionProfile(null);
-                    state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, rounds: 0, wins: 0 };
-                    updateAuthUI(null);
-                    syncUI();
-                    updateAuthGateVisibility();
-                }
+                window._brServerAuthenticated = false;
+                currentUserEmail = null;
+                try {
+                    localStorage.removeItem('br_current_user');
+                    localStorage.removeItem('br_session_token');
+                    localStorage.removeItem('br_saved_session_profile');
+                } catch {}
+                setSessionToken('');
+                setSavedSessionProfile(null);
+                state = { balance: 0, welcomeClaimed: false, totalDepositedBsk: 0, totalBankBsk: 0, peakBankBsk: 0, rounds: 0, wins: 0 };
+                updateAuthUI(null);
+                syncUI();
+                updateAuthGateVisibility();
             }
             let _didStateUpdate = false;
             const _srvMatchesCurrentUser = Boolean(
