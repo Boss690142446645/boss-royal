@@ -4967,7 +4967,12 @@
                 }
             }
             let _didStateUpdate = false;
-            const _canApplyServerStats = (Boolean(data.authenticated) || !currentUserEmail) && !window._brManualLogout;
+            const _srvMatchesCurrentUser = Boolean(
+                currentUserEmail &&
+                typeof data.balance === 'number' &&
+                (!data.user || !data.user.email || String(data.user.email).toLowerCase() === String(currentUserEmail).toLowerCase())
+            );
+            const _canApplyServerStats = (Boolean(data.authenticated) || _srvMatchesCurrentUser || !currentUserEmail) && !window._brManualLogout;
             if (_canApplyServerStats && typeof data.balance === 'number') {
                 state.balance = Math.max(0, Math.min(MAX_CLIENT_BALANCE, Math.floor(data.balance)));
                 _didStateUpdate = true;

@@ -359,6 +359,10 @@ def admin_keyboard() -> dict:
                 {"text": "⏳ Заявки"},
                 {"text": "🏆 Топ игроков"},
             ],
+            [
+                {"text": "📈 Сводка и банк"},
+                {"text": "👥 Игроки"},
+            ],
         ],
         "resize_keyboard": True,
         "is_persistent": True,
@@ -424,6 +428,10 @@ def _format_control_panel(st: dict) -> tuple[str, dict]:
                 {"text": f"⏳ Заявки ({pending_cnt})", "callback_data": "panel:orders"},
                 {"text": "📊 Статистика", "callback_data": "panel:stats"},
                 {"text": "🏆 Топ", "callback_data": "panel:top"},
+            ],
+            [
+                {"text": "📈 Сводка и банк", "callback_data": "panel:summary"},
+                {"text": "👥 Игроки", "callback_data": "panel:players"},
             ],
         ]
     }
@@ -537,6 +545,39 @@ def _format_pending_orders(st: dict) -> tuple[str, dict | None]:
     return "\n".join(lines), {"inline_keyboard": buttons}
 
 
+def _format_bank_summary(st: dict) -> str:
+    players = [p for p in st.get("players", {}).values() if isinstance(p, dict)]
+    total_bal = sum(max(0, int(p.get("balance", 0))) for p in players)
+    total_dep = sum(max(0, int(p.get("totalDepositedBsk", 0))) for p in players)
+    total_bank = sum(max(0, int(p.get("totalBankBsk", 0)), int(p.get("totalDepositedBsk", 0)) + int(p.get("balance", 0))) for p in players)
+    done_deps = sum(max(0, int(o.get("coins", 0))) for o in st.get("orders", {}).values() if o.get("type") == "deposit" and o.get("status") == "done")
+    done_wds = sum(max(0, int(o.get("coins", 0))) for o in st.get("orders", {}).values() if o.get("type") != "deposit" and o.get("status") == "done")
+    return (
+        f"📈 <b>ФИНАНСОВАЯ СВОДКА BOSS ROYAL</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🪙 <b>Текущие балансы:</b> {total_bal:,} BSK\n"
+        f"💳 <b>Всего пополнений (профили):</b> {total_dep:,} BSK\n"
+        f"🏦 <b>Суммарный банк игроков:</b> {total_bank:,} BSK\n"
+        f"✅ <b>Подтверждено заявок на ввод:</b> {done_deps:,} BSK\n"
+        f"📤 <b>Подтверждено заявок на вывод:</b> {done_wds:,} BSK"
+    ).replace(",", " ")
+
+
+def _format_players_directory(st: dict) -> str:
+    players = [p for p in st.get("players", {}).values() if isinstance(p, dict)]
+    players.sort(key=lambda p: (int(p.get("balance", 0)), int(p.get("totalDepositedBsk", 0))), reverse=True)
+    if not players:
+        return "👥 <b>Активных профилей игроков пока нет.</b>"
+    lines = ["👥 <b>ПОСЛЕДНИЕ / ТОП ПРОФИЛИ ИГРОКОВ:</b>\n"]
+    for idx, p in enumerate(players[:8], 1):
+        nick = _sanitize_public_nick(p.get("nick"))
+        bal = int(p.get("balance", 0))
+        dep = int(p.get("totalDepositedBsk", 0))
+        lvl = _calc_account_level(max(dep, int(p.get("totalBankBsk", 0)), dep + bal))
+        lines.append(f"{idx}. <b>{nick}</b> • LVL {lvl} • Баланс: <b>{bal}</b> BSK • Поп: {dep} BSK")
+    return "\n".join(lines)
+
+
 def _format_top_players(st: dict) -> str:
     lb = build_real_leaderboard(st, limit=10)
     if not lb:
@@ -629,6 +670,10 @@ def process_telegram_updates(st: dict) -> bool:
                     send_admin_panel(chat_id, o_txt, inline_markup=o_kb)
                 elif txt in ("🏆 Топ игроков", "/top"):
                     send_admin_panel(chat_id, _format_top_players(st))
+                elif txt in ("📈 Сводка и банк", "/summary"):
+                    send_admin_panel(chat_id, _format_bank_summary(st))
+                elif txt in ("👥 Игроки", "/players"):
+                    send_admin_panel(chat_id, _format_players_directory(st))
                 elif txt.startswith("/site_notice "):
                     new_n = txt[len("/site_notice "):].strip()
                     if new_n:
@@ -707,6 +752,10 @@ def process_telegram_updates(st: dict) -> bool:
                 send_admin_panel(cq_chat_id, _format_stats_summary(st))
             elif sub == "top":
                 send_admin_panel(cq_chat_id, _format_top_players(st))
+            elif sub == "summary":
+                send_admin_panel(cq_chat_id, _format_bank_summary(st))
+            elif sub == "players":
+                send_admin_panel(cq_chat_id, _format_players_directory(st))
             continue
 
         if ":" not in data_str:
@@ -731,15 +780,26 @@ def process_telegram_updates(st: dict) -> bool:
 
         if action == "dep_ok":
             order["status"] = "done"
-            if pl is not None:
-                pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + coins)
-                pl["totalDepositedBsk"] = int(pl.get("totalDepositedBsk", 0)) + coins
-                pl["lastActive"] = int(_now())
-                if pl.get("email"):
-                    u = st.get("users", {}).get(pl["email"])
-                    if u:
-                        u["balance"] = pl["balance"]
-                        u["totalDepositedBsk"] = pl["totalDepositedBsk"]
+            target_email = str(order.get("targetEmail") or (pl.get("email") if isinstance(pl, dict) else "") or "").strip().lower()
+            matched_players = []
+            if isinstance(pl, dict):
+                matched_players.append(pl)
+            if target_email:
+                for p_rec in st.get("players", {}).values():
+                    if isinstance(p_rec, dict) and str(p_rec.get("email") or "").strip().lower() == target_email and p_rec not in matched_players:
+                        matched_players.append(p_rec)
+            for p_item in matched_players:
+                p_item["balance"] = min(MAX_BALANCE, int(p_item.get("balance", 0)) + coins)
+                p_item["totalDepositedBsk"] = int(p_item.get("totalDepositedBsk", 0)) + coins
+                p_item["totalBankBsk"] = min(MAX_BALANCE * 4, max(int(p_item.get("totalBankBsk", 0)), int(p_item["totalDepositedBsk"]) + int(p_item["balance"])))
+                p_item["peakBankBsk"] = min(MAX_BALANCE * 4, max(int(p_item.get("peakBankBsk", 0)), int(p_item["totalBankBsk"]), int(p_item["balance"])))
+                p_item["lastActive"] = int(_now())
+            if target_email and isinstance(st.get("users"), dict) and target_email in st["users"]:
+                u = st["users"][target_email]
+                u["balance"] = min(MAX_BALANCE, int(u.get("balance", 0)) + coins)
+                u["totalDepositedBsk"] = int(u.get("totalDepositedBsk", 0)) + coins
+                u["totalBankBsk"] = min(MAX_BALANCE * 4, max(int(u.get("totalBankBsk", 0)), int(u["totalDepositedBsk"]) + int(u["balance"])))
+                u["peakBankBsk"] = min(MAX_BALANCE * 4, max(int(u.get("peakBankBsk", 0)), int(u["totalBankBsk"]), int(u["balance"])))
             new_text = (cq_msg.get("text") or "") + f"\n\n✅ <b>ПОДТВЕРЖДЕНО (+{coins} BSK начислено)</b>"
             answer_text = f"Зачислено +{coins} BSK игроку {player_id}"
         elif action == "dep_no":
