@@ -2835,6 +2835,13 @@
                             <div id="case-multi-results" style="display:none;margin:14px auto 0;max-width:720px;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:10px;"></div>
 
                             <div class="case-drops-grid" id="case-drops-pool"></div>
+                            <div id="case-recent-drops-box" style="margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-color);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                    <span style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">🎁 История открытий кейсов</span>
+                                    <span style="font-size:0.72rem;color:var(--accent);" id="case-recent-drops-count">0 открытий</span>
+                                </div>
+                                <div id="case-recent-drops-list" style="display:flex;gap:6px;flex-wrap:wrap;font-size:0.75rem;color:var(--text-muted);">Откройте кейс, чтобы увидеть дроп</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -3373,11 +3380,23 @@
             </div>
             <div class="br-bh-filters" id="bh-filter-bar">
                 <button type="button" class="br-bh-chip active" onclick="setBetHistoryFilter('all', this)">Все</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('bj', this)">Блэкджек</button>
                 <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('crash', this)">Crash</button>
                 <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('mines', this)">Mines</button>
                 <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('vault', this)">Vault</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('slots', this)">Слоты</button>
+                <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('hilo', this)">Hi-Lo</button>
                 <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('cases', this)">Кейсы</button>
                 <button type="button" class="br-bh-chip" onclick="setBetHistoryFilter('roul', this)">Рулетка</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;" id="bh-status-bar">
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button type="button" class="br-bh-chip active" onclick="setBetHistoryStatusFilter('all', this)">Любой исход</button>
+                    <button type="button" class="br-bh-chip" onclick="setBetHistoryStatusFilter('win', this)">Победы</button>
+                    <button type="button" class="br-bh-chip" onclick="setBetHistoryStatusFilter('loss', this)">Поражения</button>
+                    <button type="button" class="br-bh-chip" onclick="setBetHistoryStatusFilter('big', this)">От 100 BSK</button>
+                </div>
+                <span id="bh-summary-net" style="font-size:0.75rem;font-weight:700;color:var(--text-muted);">Итог: 0 BSK</span>
             </div>
             <div id="bet-history-list" class="orders-list-box"></div>
         </div>
@@ -3569,8 +3588,12 @@
                 <div class="info-list" style="margin-bottom: 14px;">
                     <p>Игрок: <strong id="prof-nick">-</strong></p>
                     <p>Почта: <strong id="prof-email">-</strong></p>
-                    <p>Уровень аккаунта: <strong id="prof-lvl" style="color: var(--accent);">LVL 1</strong></p>
+                    <p>Уровень аккаунта: <strong id="prof-lvl" style="color: var(--accent);">LVL 1</strong> <span id="prof-lvl-prog-text" style="font-size:0.76rem;color:var(--text-muted);margin-left:6px;">0 / 250 BSK</span></p>
+                    <div style="width:100%;height:7px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin:4px 0 8px;">
+                        <div id="prof-lvl-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#f5b942,#10b981);border-radius:99px;transition:width 0.3s ease;"></div>
+                    </div>
                     <p>Баланс: <strong id="prof-bal" style="color: var(--success);">0 BSK</strong></p>
+                    <p>Общий банк: <strong id="prof-bank" style="color: #60a5fa;">0 BSK</strong></p>
                     <p>Всего пополнено: <strong id="prof-dep">0 BSK</strong></p>
                     <p>Игры / Победы / Винрейт: <strong id="prof-games">0</strong> / <strong id="prof-wins">0</strong> (<strong id="prof-winrate">0%</strong>)</p>
                     <p>Приветственный бонус: <strong id="prof-welcome-status">Не получен</strong></p>
@@ -3694,6 +3717,11 @@
                     <span class="br-vol-label">🔊 Громкость фона</span>
                     <input type="range" id="casino-music-vol" min="0" max="100" value="25" oninput="setCasinoMusicVolume(this.value)">
                     <span class="br-vol-value" id="casino-music-vol-val">25%</span>
+                </div>
+                <div class="music-vol-row br-vol-card" style="margin-top:8px;">
+                    <span class="br-vol-label">🔔 Звуки кликов и побед</span>
+                    <input type="range" id="casino-sfx-vol" min="0" max="100" value="80" oninput="setCasinoSfxVolume(this.value)">
+                    <span class="br-vol-value" id="casino-sfx-vol-val">80%</span>
                 </div>
                 <div class="music-track-list br-track-scroll" id="casino-track-list"></div>
             </div>
@@ -4274,8 +4302,16 @@
                 const emailVal = userObj.email || currentUserEmail || '';
                 profEmailEl.textContent = emailVal || '-';
             }
-            document.getElementById('prof-lvl').textContent = `LVL ${getAccountLevel()}`;
+            const _pLvlInfo = getLevelProgressInfo(getEffectiveBankForLevel());
+            const _pPct = Math.min(100, Math.round((_pLvlInfo.progInLvl / _pLvlInfo.stepNeed) * 100));
+            document.getElementById('prof-lvl').textContent = `LVL ${_pLvlInfo.lvl}`;
+            const _pProgTxt = document.getElementById('prof-lvl-prog-text');
+            if (_pProgTxt) _pProgTxt.textContent = `${_pLvlInfo.progInLvl} / ${_pLvlInfo.stepNeed} BSK (${_pPct}%)`;
+            const _pBar = document.getElementById('prof-lvl-bar');
+            if (_pBar) _pBar.style.width = `${_pPct}%`;
             document.getElementById('prof-dep').textContent = `${state.totalDepositedBsk} BSK`;
+            const _pBankEl = document.getElementById('prof-bank');
+            if (_pBankEl) _pBankEl.textContent = `${Math.max(Number(state.totalBankBsk) || 0, (Number(state.totalDepositedBsk) || 0) + (Number(state.balance) || 0))} BSK`;
             document.getElementById('prof-games').textContent = state.rounds;
             const profBalEl = document.getElementById('prof-bal');
             if (profBalEl) profBalEl.textContent = `${state.balance} BSK`;
@@ -4479,6 +4515,20 @@
     ];
 
     let sfxEnabled = true;
+    let sfxVolume = (() => {
+        try {
+            const v = Number(localStorage.getItem('br_sfx_vol'));
+            return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 0.8;
+        } catch { return 0.8; }
+    })();
+    function setCasinoSfxVolume(pct) {
+        const cleanPct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+        sfxVolume = cleanPct / 100;
+        sfxEnabled = cleanPct > 0;
+        try { localStorage.setItem('br_sfx_vol', String(sfxVolume)); } catch {}
+        const lbl = document.getElementById('casino-sfx-vol-val');
+        if (lbl) lbl.textContent = `${cleanPct}%`;
+    }
     let musicEnabled = false;
     let currentTrackIdx = 0;
     let musicVolume = 0.25;
@@ -4624,7 +4674,8 @@
         const gain = audioCtx.createGain();
         osc.type = type;
         osc.frequency.value = freq;
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        const scaledVol = Math.max(0.0002, vol * (typeof sfxVolume === 'number' ? sfxVolume : 0.8));
+        gain.gain.setValueAtTime(scaledVol, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -4728,6 +4779,16 @@
         document.getElementById('st-rounds').textContent = state.rounds;
         document.getElementById('st-wins').textContent = state.wins;
         document.getElementById('st-bal').textContent = `${state.balance.toLocaleString('ru-RU')} BSK`;
+        const _profLvlSync = document.getElementById('prof-lvl');
+        if (_profLvlSync) _profLvlSync.textContent = `LVL ${lvl}`;
+        const _profProgSync = document.getElementById('prof-lvl-prog-text');
+        if (_profProgSync) _profProgSync.textContent = `${progInLvl} / ${stepNeed} BSK (${pct}%)`;
+        const _profBarSync = document.getElementById('prof-lvl-bar');
+        if (_profBarSync) _profBarSync.style.width = `${pct}%`;
+        const _profBalSync = document.getElementById('prof-bal');
+        if (_profBalSync) _profBalSync.textContent = `${state.balance} BSK`;
+        const _profBankSync = document.getElementById('prof-bank');
+        if (_profBankSync) _profBankSync.textContent = `${state.totalBankBsk} BSK`;
         if (typeof renderExtendedStatsAndAchievements === 'function') renderExtendedStatsAndAchievements();
 
         const claimedState = isWelcomeClaimedLocal();
@@ -5564,6 +5625,7 @@
     }
 
     let _betHistoryFilter = 'all';
+    let _betHistoryStatusFilter = 'all';
 
     function setBetHistoryFilter(filterKey, btnEl) {
         _betHistoryFilter = filterKey || 'all';
@@ -5572,22 +5634,70 @@
         renderBetHistoryModal();
     }
 
+    function setBetHistoryStatusFilter(statusKey, btnEl) {
+        _betHistoryStatusFilter = statusKey || 'all';
+        document.querySelectorAll('#bh-status-bar .br-bh-chip').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        renderBetHistoryModal();
+    }
+
     function _matchesBetHistoryFilter(gameStr, filterKey) {
         if (!filterKey || filterKey === 'all') return true;
         const g = String(gameStr || '').toLowerCase();
+        if (filterKey === 'bj') return g.includes('black') || g.includes('блэк') || g.includes('bj');
         if (filterKey === 'crash') return g.includes('crash') || g.includes('краш');
         if (filterKey === 'mines') return g.includes('mine') || g.includes('мин');
         if (filterKey === 'vault') return g.includes('vault') || g.includes('сейф');
+        if (filterKey === 'slots') return g.includes('slot') || g.includes('слот');
+        if (filterKey === 'hilo') return g.includes('hi-lo') || g.includes('hilo') || g.includes('хай');
         if (filterKey === 'cases') return g.includes('case') || g.includes('кейс');
         if (filterKey === 'roul') return g.includes('roul') || g.includes('рулет');
         return true;
     }
 
+    function _matchesBetHistoryStatus(item, statusKey) {
+        if (!statusKey || statusKey === 'all') return true;
+        const d = Number(item && item.delta) || 0;
+        const b = Number(item && item.bet) || 0;
+        if (statusKey === 'win') return d > 0;
+        if (statusKey === 'loss') return d < 0;
+        if (statusKey === 'big') return Math.max(b, Math.abs(d)) >= 100;
+        return true;
+    }
+
+    function renderCaseRecentDrops() {
+        const listEl = document.getElementById('case-recent-drops-list');
+        const cntEl = document.getElementById('case-recent-drops-count');
+        if (!listEl) return;
+        const drops = getBetHistoryList().filter(it => _matchesBetHistoryFilter(it.game, 'cases')).slice(0, 8);
+        if (cntEl) cntEl.textContent = `${drops.length} посл.`;
+        if (!drops.length) {
+            listEl.innerHTML = `<span>Откройте кейс, чтобы увидеть историю наград</span>`;
+            return;
+        }
+        listEl.innerHTML = drops.map(d => {
+            const win = (Number(d.delta) || 0) >= 0;
+            const badgeClr = win ? 'rgba(16,185,129,0.16)' : 'rgba(245,185,66,0.12)';
+            const txtClr = win ? '#34d399' : '#fbbf24';
+            return `<span style="padding:4px 9px;border-radius:8px;background:${badgeClr};color:${txtClr};font-weight:700;">${escapeHtml(String(d.result || d.game || 'Дроп'))}</span>`;
+        }).join('');
+    }
+
     function renderBetHistoryModal() {
         const box = document.getElementById('bet-history-list');
+        const netEl = document.getElementById('bh-summary-net');
         if (!box) return;
         const rawList = getBetHistoryList();
-        const list = rawList.filter(item => _matchesBetHistoryFilter(item.game, _betHistoryFilter));
+        const list = rawList.filter(item =>
+            _matchesBetHistoryFilter(item.game, _betHistoryFilter) &&
+            _matchesBetHistoryStatus(item, _betHistoryStatusFilter)
+        );
+        const netSum = list.reduce((acc, it) => acc + (Number(it.delta) || 0), 0);
+        if (netEl) {
+            const sign = netSum > 0 ? '+' : '';
+            netEl.style.color = netSum > 0 ? 'var(--success)' : (netSum < 0 ? 'var(--danger)' : 'var(--text-muted)');
+            netEl.textContent = `Итог (${list.length}): ${sign}${netSum} BSK`;
+        }
         if (!list.length) {
             box.innerHTML = `<div style="font-size:0.78rem;color:var(--text-muted);padding:8px 2px;">Нет записей по выбранному фильтру. Сыграйте раунд!</div>`;
             return;
@@ -7370,6 +7480,7 @@
 
         renderCaseDropsPool(cfg);
         renderCaseReelStrip(cfg.items, null);
+        renderCaseRecentDrops();
     }
 
     async function openSelectedCase() {
@@ -7725,6 +7836,38 @@
         fetchLiveTonPrice();
         syncFromBackend();
     });
+
+    document.addEventListener('keydown', function(e) {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const activeView = document.querySelector('.view-section.active');
+        if (!activeView) return;
+        const vid = activeView.id || '';
+        const gameMap = {
+            'view-blackjack': 'bj',
+            'view-roulette': 'roul',
+            'view-mines': 'mines',
+            'view-crash': 'crash',
+            'view-vault': 'vault',
+            'view-slots': 'slots'
+        };
+        const g = gameMap[vid];
+        if (!g || typeof modBet !== 'function') return;
+        const k = String(e.key || '').toLowerCase();
+        if (k === 'h' || k === 'р') {
+            e.preventDefault();
+            modBet(g, 'half');
+        } else if (k === 'd' || k === 'в') {
+            e.preventDefault();
+            modBet(g, 'double');
+        } else if (k === 'r' || k === 'к') {
+            e.preventDefault();
+            modBet(g, 'rebet');
+        }
+    });
+
+    // Init SFX slider value
+    (function(){ const el=document.getElementById('casino-sfx-vol'); const lbl=document.getElementById('casino-sfx-vol-val'); const p=Math.round((typeof sfxVolume==='number'?sfxVolume:0.8)*100); if(el) el.value=p; if(lbl) lbl.textContent=p+'%'; })();
 </script>
 </body>
 </html>
