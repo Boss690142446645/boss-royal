@@ -3604,6 +3604,20 @@
             </div>
 
             <span class="form-label" id="dep-amount-label">3. Сумма в долларах ($):</span>
+            <div class="quick-amt-row" id="dep-packs-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;">
+                <button type="button" class="quick-amt-btn" style="padding:8px 6px;line-height:1.25;" onclick="applyQuickDepositAmount(5, this)">
+                    <div style="font-weight:800;font-size:0.76rem;">Базовый ($5)</div>
+                    <div style="font-size:0.68rem;color:var(--accent);">500 BSK</div>
+                </button>
+                <button type="button" class="quick-amt-btn active" style="padding:8px 6px;line-height:1.25;" onclick="applyQuickDepositAmount(25, this)">
+                    <div style="font-weight:800;font-size:0.76rem;">Средний ($25)</div>
+                    <div style="font-size:0.68rem;color:var(--accent);">2 500 BSK</div>
+                </button>
+                <button type="button" class="quick-amt-btn" style="padding:8px 6px;line-height:1.25;" onclick="applyQuickDepositAmount(100, this)">
+                    <div style="font-weight:800;font-size:0.76rem;">Крупный ($100)</div>
+                    <div style="font-size:0.68rem;color:var(--accent);">10 000 BSK</div>
+                </button>
+            </div>
             <div class="quick-amt-row" id="dep-quick-presets">
                 <button type="button" class="quick-amt-btn" onclick="applyQuickDepositAmount(1, this)">$1</button>
                 <button type="button" class="quick-amt-btn active" onclick="applyQuickDepositAmount(5, this)">$5</button>
@@ -4649,7 +4663,13 @@
         }
         const item = _liveFeedItems[_liveFeedIndex % _liveFeedItems.length];
         _liveFeedIndex = (_liveFeedIndex + 1) % _liveFeedItems.length;
-        el.innerHTML = `<strong style="color:var(--accent);">${escapeHtml(item.nick)}</strong> ${escapeHtml(item.text)}`;
+        const winAmt = Number(item.win) || 0;
+        const rawTxt = String(item.text || '');
+        const isBigDrop = winAmt >= 200 || /кейс|дроп|mythic|legendary|epic|x[5-9]|x[1-9][0-9]/i.test(rawTxt);
+        const badgeHtml = isBigDrop
+            ? `<span style="display:inline-block;padding:1px 7px;margin-right:6px;border-radius:999px;font-size:0.68rem;font-weight:800;background:rgba(245,185,66,0.2);color:#fbbf24;border:1px solid rgba(245,185,66,0.45);">🔥 ЗАНОС / ДРОП</span>`
+            : '';
+        el.innerHTML = `${badgeHtml}<strong style="color:${isBigDrop ? '#fbbf24' : 'var(--accent)'};">${escapeHtml(item.nick)}</strong> ${escapeHtml(rawTxt)}`;
     }
 
     function enforceBanLock(reason) {
@@ -5401,7 +5421,7 @@
     function applyQuickDepositAmount(val, btnEl) {
         const inp = document.getElementById('deposit-amount-input');
         if (inp) inp.value = String(val);
-        document.querySelectorAll('#dep-quick-presets .quick-amt-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#dep-quick-presets .quick-amt-btn, #dep-packs-row .quick-amt-btn').forEach(b => b.classList.remove('active'));
         if (btnEl) btnEl.classList.add('active');
         calcDepositCoins();
     }
