@@ -1169,6 +1169,7 @@ def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl
 
 _TOWER_GAMES: dict[str, dict] = {}
 TOWER_MULTS = [1.25, 1.65, 2.20, 2.95, 4.00, 5.50, 7.80, 11.50]
+_TOWER_GAMES: dict[str, dict] = {}
 _VAULT_GAMES: dict[str, dict] = {}
 VAULT_CURVES = {
     3: [1.85, 3.40, 6.20],
@@ -2252,6 +2253,120 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "won": won,
                 "mult": used_mult,
                 "payout": payout,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/tower/start":
+            bet = int(body.get("bet") or 0)
+            if bet < 1 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+            pl["balance"] = max(0, int(pl.get("balance", 0)) - bet)
+            pl["rounds"] = int(pl.get("rounds") or 0) + 1
+            pl["lastActive"] = int(_now())
+            if session_user:
+                session_user["balance"] = pl["balance"]
+                session_user["rounds"] = pl["rounds"]
+            # Pick 1 trap column (0..2) per floor (0..7)
+            traps = [secrets.randbelow(3) for _ in range(len(TOWER_MULTS))]
+            _TOWER_GAMES[player_id] = {
+                "bet": bet,
+                "floor": 0,
+                "mult": 1.0,
+                "traps": traps,
+            }
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "bet": bet,
+                "floor": 0,
+                "mult": 1.0,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/tower/step":
+            tg = _TOWER_GAMES.get(player_id)
+            if not isinstance(tg, dict):
+                return 400, {"ok": False, "error": "Активный раунд Башни не найден. Нажмите «Начать»."}
+            col = int(body.get("col", -1))
+            if col not in (0, 1, 2):
+                return 400, {"ok": False, "error": "Выберите ячейку (0, 1 или 2)."}
+            cur_floor = int(tg.get("floor", 0))
+            traps = tg.get("traps") or []
+            if cur_floor < 0 or cur_floor >= len(TOWER_MULTS) or len(traps) != len(TOWER_MULTS):
+                _TOWER_GAMES.pop(player_id, None)
+                save_state(st)
+                return 400, {"ok": False, "error": "Состояние Башни сброшено. Начните новый раунд."}
+            if col == int(traps[cur_floor]):
+                _TOWER_GAMES.pop(player_id, None)
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "boom": True,
+                    "floor": cur_floor + 1,
+                    "trapCol": int(traps[cur_floor]),
+                    "balance": pl["balance"],
+                }
+            new_floor = cur_floor + 1
+            new_mult = float(TOWER_MULTS[cur_floor])
+            tg["floor"] = new_floor
+            tg["mult"] = new_mult
+            finished_top = new_floor >= len(TOWER_MULTS)
+            if finished_top:
+                _TOWER_GAMES.pop(player_id, None)
+                bet = int(tg["bet"])
+                payout = int(round(bet * new_mult))
+                pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) + payout))
+                pl["wins"] = int(pl.get("wins") or 0) + 1
+                pl["lastActive"] = int(_now())
+                if session_user:
+                    session_user["balance"] = pl["balance"]
+                    session_user["wins"] = pl["wins"]
+                if payout >= 200:
+                    _push_live_event(st, pl.get("nick", "Игрок"), "Royal Tower", f"покорил вершину Башни на {new_mult:.2f}x (+{payout} BSK)!", payout)
+                save_state(st)
+                return 200, {
+                    "ok": True,
+                    "boom": False,
+                    "finishedTop": True,
+                    "floor": new_floor,
+                    "mult": new_mult,
+                    "payout": payout,
+                    "delta": payout - bet,
+                    "balance": pl["balance"],
+                }
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "boom": False,
+                "finishedTop": False,
+                "floor": new_floor,
+                "mult": new_mult,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/tower/cashout":
+            tg = _TOWER_GAMES.pop(player_id, None)
+            if not isinstance(tg, dict) or int(tg.get("floor", 0)) <= 0:
+                return 400, {"ok": False, "error": "Сначала пройдите хотя бы 1 этаж Башни."}
+            bet = int(tg["bet"])
+            mult = float(tg["mult"])
+            payout = int(round(bet * mult))
+            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) + payout))
+            pl["wins"] = int(pl.get("wins") or 0) + 1
+            pl["lastActive"] = int(_now())
+            if session_user:
+                session_user["balance"] = pl["balance"]
+                session_user["wins"] = pl["wins"]
+            if payout >= 200:
+                _push_live_event(st, pl.get("nick", "Игрок"), "Royal Tower", f"забрал +{payout} BSK на {mult:.2f}x в Башне!", payout)
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "payout": payout,
+                "mult": mult,
+                "delta": payout - bet,
                 "balance": pl["balance"],
             }
 

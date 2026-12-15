@@ -2542,6 +2542,15 @@
     box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45), 0 0 20px rgba(245, 185, 66, 0.16);
 }
 
+    
+/* === SNAPPY INTERACTION & FAST CLICK v22 === */
+.btn, .bet-chip, .bet-mod-btn, .tower-cell-btn, .case-pick-card, .m-nav-btn, .qgame-btn {
+    transition-duration: 0.08s !important;
+}
+.btn:active, .bet-chip:active, .bet-mod-btn:active, .tower-cell-btn:active {
+    transform: scale(0.97) !important;
+}
+
     </style>
 </head>
 <body>
@@ -4838,7 +4847,7 @@
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start();
-        osc.stop(audioCtx.currentTime + dur);
+        const _fastDur = Math.min(Number(dur) || 0.05, 0.06); osc.stop(audioCtx.currentTime + _fastDur);
     }
 
     function playWinSound() {
