@@ -1191,32 +1191,41 @@ def _push_live_event(st: dict, nick: str, game: str, text_ru: str, win_bsk: int)
 
 def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
     merged_by_key: dict[str, dict] = {}
-    users_map = st.get("users", {})
-    for p in st.get("players", {}).values():
-        if not isinstance(p, dict):
-            continue
-        em = str(p.get("email") or "").strip().lower()
-        u_rec = users_map.get(em) if em else None
-        clean_n = _sanitize_public_nick((u_rec.get("nick") if isinstance(u_rec, dict) else None) or p.get("nick"))
-        bal = max(0, int(p.get("balance", 0)), int(u_rec.get("balance", 0)) if isinstance(u_rec, dict) else 0)
-        rounds = max(0, int(p.get("rounds", 0)), int(u_rec.get("rounds", 0)) if isinstance(u_rec, dict) else 0)
-        dep = max(0, int(p.get("totalDepositedBsk", 0)), int(u_rec.get("totalDepositedBsk", 0)) if isinstance(u_rec, dict) else 0)
+    users_map = st.get("users", {}) if isinstance(st.get("users"), dict) else {}
+    nick_to_email: dict[str, str] = {}
+    for u_em, u_obj in users_map.items():
+        if isinstance(u_obj, dict):
+            cn = _sanitize_public_nick(u_obj.get("nick")).lower()
+            clean_em = str(u_obj.get("email") or u_em or "").strip().lower()
+            if cn and clean_em:
+                nick_to_email[cn] = clean_em
+
+    def _upsert_entry(raw_nick: str | None, raw_em: str | None, rec: dict, extra_rec: dict | None = None) -> None:
+        em = str(raw_em or rec.get("email") or "").strip().lower()
+        clean_n = _sanitize_public_nick((extra_rec.get("nick") if isinstance(extra_rec, dict) else None) or raw_nick or rec.get("nick"))
+        if not em and clean_n.lower() in nick_to_email:
+            em = nick_to_email[clean_n.lower()]
+        u_obj = users_map.get(em) if em and isinstance(users_map.get(em), dict) else (extra_rec if isinstance(extra_rec, dict) else None)
+
+        bal = max(0, int(rec.get("balance", 0) or 0), int(u_obj.get("balance", 0) or 0) if isinstance(u_obj, dict) else 0)
+        rounds = max(0, int(rec.get("rounds", 0) or 0), int(u_obj.get("rounds", 0) or 0) if isinstance(u_obj, dict) else 0)
+        dep = max(0, int(rec.get("totalDepositedBsk", 0) or 0), int(u_obj.get("totalDepositedBsk", 0) or 0) if isinstance(u_obj, dict) else 0)
         total_bank = max(
             0,
-            int(p.get("totalBankBsk", 0)),
-            int(u_rec.get("totalBankBsk", 0)) if isinstance(u_rec, dict) else 0,
+            int(rec.get("totalBankBsk", 0) or 0),
+            int(u_obj.get("totalBankBsk", 0) or 0) if isinstance(u_obj, dict) else 0,
             dep + bal,
         )
         peak_bank = max(
             0,
-            int(p.get("peakBankBsk", 0)),
-            int(u_rec.get("peakBankBsk", 0)) if isinstance(u_rec, dict) else 0,
+            int(rec.get("peakBankBsk", 0) or 0),
+            int(u_obj.get("peakBankBsk", 0) or 0) if isinstance(u_obj, dict) else 0,
             bal,
             total_bank,
         )
-        wins_cnt = max(0, int(p.get("wins", 0)), int(u_rec.get("wins", 0)) if isinstance(u_rec, dict) else 0)
+        wins_cnt = max(0, int(rec.get("wins", 0) or 0), int(u_obj.get("wins", 0) or 0) if isinstance(u_obj, dict) else 0)
         if bal == 0 and rounds == 0 and dep == 0 and total_bank == 0:
-            continue
+            return
         dedup_key = f"email:{em}" if em else f"nick:{clean_n.lower()}"
         prev = merged_by_key.get(dedup_key)
         if prev:
@@ -1237,6 +1246,15 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
             "rounds": rounds,
             "wins": wins_cnt,
         }
+
+    for u_em, u_obj in users_map.items():
+        if isinstance(u_obj, dict):
+            _upsert_entry(u_obj.get("nick"), u_obj.get("email") or u_em, u_obj)
+
+    for p in (st.get("players", {}) if isinstance(st.get("players"), dict) else {}).values():
+        if isinstance(p, dict):
+            _upsert_entry(p.get("nick"), p.get("email"), p)
+
     items = list(merged_by_key.values())
     items.sort(key=lambda x: (x["totalBank"], x["balance"], x["level"], x["rounds"]), reverse=True)
     return items[:limit]
@@ -1400,6 +1418,8 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "balance": pl["balance"],
                 "welcomeClaimed": pl["welcomeClaimed"],
                 "totalDepositedBsk": pl["totalDepositedBsk"],
+                "totalBankBsk": max(int(pl.get("totalBankBsk", 0) or 0), int(pl.get("totalDepositedBsk", 0) or 0) + int(pl.get("balance", 0) or 0)),
+                "peakBankBsk": max(int(pl.get("peakBankBsk", 0) or 0), int(pl.get("totalBankBsk", 0) or 0), int(pl.get("totalDepositedBsk", 0) or 0) + int(pl.get("balance", 0) or 0)),
                 "totalBankBsk": max(int(pl.get("totalBankBsk", 0)), int(pl.get("totalDepositedBsk", 0)) + int(pl.get("balance", 0))),
                 "peakBankBsk": max(int(pl.get("peakBankBsk", 0)), int(pl.get("totalBankBsk", 0)), int(pl.get("balance", 0))),
                 "level": _calc_account_level(max(int(pl.get("totalDepositedBsk", 0)), int(pl.get("totalBankBsk", 0)), int(pl.get("totalDepositedBsk", 0)) + int(pl.get("balance", 0)))),
