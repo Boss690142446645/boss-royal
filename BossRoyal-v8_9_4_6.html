@@ -4347,6 +4347,7 @@
             apiPost('/api/auth/logout', { token: prevTok }).catch(() => {});
         }
         window._brManualLogout = true;
+        window._brServerAuthenticated = false;
         currentUserEmail = null;
         try {
             localStorage.removeItem('br_current_user');
@@ -4412,7 +4413,9 @@
             }
             const profOrdersCntEl = document.getElementById('prof-orders-cnt');
             if (profOrdersCntEl) {
-                const cnt = Array.isArray(window._brUserOrders) ? window._brUserOrders.length : 0;
+                const cnt = typeof getUserOrdersCount === 'function'
+                    ? getUserOrdersCount()
+                    : (Array.isArray(window._brUserOrders) ? window._brUserOrders.length : 0);
                 profOrdersCntEl.textContent = String(cnt);
             }
         } else {
@@ -4872,6 +4875,7 @@
         document.getElementById('st-bal').textContent = `${state.balance.toLocaleString('ru-RU')} BSK`;
         const _profLvlSync = document.getElementById('prof-lvl');
         if (_profLvlSync) _profLvlSync.textContent = `LVL ${lvl}`;
+        if (typeof refreshOrdersCounterBadge === 'function') refreshOrdersCounterBadge();
         const _profProgSync = document.getElementById('prof-lvl-prog-text');
         if (_profProgSync) _profProgSync.textContent = `${progInLvl} / ${stepNeed} BSK (${pct}%)`;
         const _profBarSync = document.getElementById('prof-lvl-bar');
@@ -7769,7 +7773,41 @@
         syncFromBackend();
     }
 
+    function getUserOrdersCount() {
+        const merged = {};
+        try {
+            const localOrd = typeof getPendingOrders === 'function' ? getPendingOrders() : {};
+            if (localOrd && typeof localOrd === 'object') {
+                Object.entries(localOrd).forEach(([k, v]) => {
+                    if (v && typeof v === 'object') merged[v.reqId || k] = v;
+                });
+            }
+        } catch {}
+        if (Array.isArray(window._brUserOrders)) {
+            window._brUserOrders.forEach((o, idx) => {
+                if (o && typeof o === 'object') {
+                    merged[o.reqId || ('srv_' + idx)] = Object.assign({}, merged[o.reqId || ('srv_' + idx)] || {}, o);
+                }
+            });
+        }
+        const activeEmail = String(currentUserEmail || '').trim().toLowerCase();
+        const list = Object.values(merged).filter(o => {
+            if (!o || typeof o !== 'object') return false;
+            if (!activeEmail) return true;
+            const oEm = String(o.targetEmail || o.email || '').trim().toLowerCase();
+            const oPid = String(o.playerId || '').toLowerCase();
+            return !oEm || oEm === activeEmail || oPid.includes(activeEmail);
+        });
+        return list.length;
+    }
+
+    function refreshOrdersCounterBadge() {
+        const el = document.getElementById('prof-orders-cnt');
+        if (el) el.textContent = String(getUserOrdersCount());
+    }
+
     function renderOrdersHistory() {
+        refreshOrdersCounterBadge();
         const box = document.getElementById('my-orders-list');
         if (!box) return;
         const ordersMap = getPendingOrders();
@@ -7916,6 +7954,7 @@
 
     initDatabase(() => {
         loadUserState();
+        window._brServerAuthenticated = Boolean(getSessionToken() && currentUserEmail && !window._brManualLogout);
         updateAuthGateVisibility();
         loadPrefs();
         syncUI();
