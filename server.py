@@ -1379,6 +1379,98 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 save_state(st)
             return 200, {"ok": True}
 
+        if path == "/api/auth/forgot-password":
+            email = str(body.get("email") or "").strip().lower()
+            if not email or "@" not in email or "." not in email.split("@")[-1]:
+                return 400, {"ok": False, "error": "Введите корректный Email."}
+            lock_key = f"pw_reset:{email}"
+            rem_lock = _check_login_lock(lock_key)
+            if rem_lock > 0:
+                return 429, {"ok": False, "error": f"Слишком много запросов. Повторите через {rem_lock} сек."}
+            code = f"{secrets.randbelow(900000) + 100000}"
+            code_salt = secrets.token_hex(8)
+            st.setdefault("passwordResets", {})[email] = {
+                "codeHash": _hash_password(code, code_salt),
+                "codeSalt": code_salt,
+                "exp": _now() + 900,
+                "attempts": 0,
+            }
+            save_state(st)
+            try:
+                if email in st.get("users", {}):
+                    tg_api_call(
+                        "sendMessage",
+                        {
+                            "chat_id": os.environ.get("TG_ADMIN_CHAT_ID") or os.environ.get("TELEGRAM_CHAT_ID") or "",
+                            "text": f"🔑 <b>Код восстановления пароля BOSS ROYAL</b>\nАккаунт: <code>{email}</code>\nКод: <code>{code}</code> (действует 15 мин)",
+                            "parse_mode": "HTML",
+                        },
+                    ) if (os.environ.get("TG_ADMIN_CHAT_ID") or os.environ.get("TELEGRAM_CHAT_ID")) else None
+            except Exception:
+                pass
+            return 200, {
+                "ok": True,
+                "message": "Запрос на восстановление создан. Код подтверждения отправлен (действует 15 минут).",
+            }
+
+        if path == "/api/auth/reset-password":
+            email = str(body.get("email") or "").strip().lower()
+            code = str(body.get("code") or "").strip()
+            new_password = str(body.get("newPassword") or body.get("password") or "")
+            if not email or "@" not in email or "." not in email.split("@")[-1]:
+                return 400, {"ok": False, "error": "Введите корректный Email."}
+            if len(code) < 4:
+                return 400, {"ok": False, "error": "Введите код подтверждения."}
+            if len(new_password) < 6:
+                return 400, {"ok": False, "error": "Новый пароль должен содержать минимум 6 символов."}
+            resets = st.setdefault("passwordResets", {})
+            rec = resets.get(email)
+            if not isinstance(rec, dict) or float(rec.get("exp", 0)) <= _now():
+                resets.pop(email, None)
+                save_state(st)
+                return 400, {"ok": False, "error": "Код истёк или не запрашивался. Запросите новый код."}
+            if int(rec.get("attempts", 0)) >= 5:
+                resets.pop(email, None)
+                save_state(st)
+                return 429, {"ok": False, "error": "Превышено число попыток. Запросите код заново."}
+            expected_hash = _hash_password(code, str(rec.get("codeSalt") or ""))
+            if not secrets.compare_digest(expected_hash, str(rec.get("codeHash") or "")):
+                rec["attempts"] = int(rec.get("attempts", 0)) + 1
+                save_state(st)
+                return 400, {"ok": False, "error": "Неверный код подтверждения."}
+            users = st.setdefault("users", {})
+            u = users.get(email)
+            if not isinstance(u, dict):
+                resets.pop(email, None)
+                save_state(st)
+                return 404, {"ok": False, "error": "Аккаунт с таким Email не найден."}
+            new_salt = secrets.token_hex(16)
+            u["salt"] = new_salt
+            u["passwordHash"] = _hash_password(new_password, new_salt)
+            resets.pop(email, None)
+            tok_map = st.get("tokens", {})
+            if isinstance(tok_map, dict):
+                st["tokens"] = {
+                    tk: tv for tk, tv in tok_map.items()
+                    if not (isinstance(tv, dict) and str(tv.get("email") or "").strip().lower() == email)
+                }
+            new_tok = _issue_session_token(st, email)
+            clean_nick = _sanitize_public_nick(u.get("nick"))
+            u["nick"] = clean_nick
+            pl_synced = _sync_player_with_user(st, f"{clean_nick} ({email})", u)
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "token": new_tok,
+                "user": {"email": email, "nick": clean_nick},
+                "balance": pl_synced["balance"],
+                "welcomeClaimed": pl_synced["welcomeClaimed"],
+                "totalDepositedBsk": pl_synced["totalDepositedBsk"],
+                "rounds": pl_synced["rounds"],
+                "wins": pl_synced["wins"],
+                "message": "Пароль успешно изменён! Вы вошли в аккаунт.",
+            }
+
         if path == "/api/auth/restore":
             email = str(body.get("email") or "").strip().lower()
             nick = str(body.get("nick") or "").strip()[:24]

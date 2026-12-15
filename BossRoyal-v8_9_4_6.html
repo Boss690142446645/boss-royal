@@ -3643,6 +3643,28 @@
                 <div id="auth-msg" style="font-size: 0.8rem; font-weight: 700; margin-bottom: 10px; color: var(--danger);"></div>
 
                 <button class="btn btn-gold" style="width: 100%;" id="auth-submit-btn" onclick="submitAuth()">Войти в аккаунт</button>
+                <div style="margin-top: 8px; text-align: center;" id="auth-forgot-link-wrap">
+                    <button type="button" class="btn btn-dark" style="width: 100%; font-size: 0.78rem; padding: 7px 10px;" onclick="togglePasswordResetPanel(true)">🔑 Забыли пароль? Восстановить</button>
+                </div>
+
+                <div id="auth-reset-panel" style="display: none; margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <strong style="font-size:0.84rem;color:var(--accent);">Восстановление пароля</strong>
+                        <button type="button" class="btn btn-dark" style="padding:3px 8px;font-size:0.72rem;" onclick="togglePasswordResetPanel(false)">Назад</button>
+                    </div>
+                    <div style="display:flex;gap:6px;margin-bottom:8px;">
+                        <button type="button" class="btn btn-dark" style="flex:1;padding:7px 10px;font-size:0.78rem;" id="reset-send-code-btn" onclick="requestPasswordResetCode()">Получить код</button>
+                    </div>
+                    <div class="input-group" style="margin-bottom:8px;">
+                        <label>Код из подтверждения</label>
+                        <input type="text" id="reset-code-input" placeholder="6-значный код" maxlength="12">
+                    </div>
+                    <div class="input-group" style="margin-bottom:10px;">
+                        <label>Новый пароль</label>
+                        <input type="password" id="reset-new-pass-input" placeholder="Минимум 6 символов">
+                    </div>
+                    <button type="button" class="btn btn-gold" style="width: 100%; font-size: 0.82rem;" id="reset-confirm-btn" onclick="submitPasswordReset()">Сохранить новый пароль</button>
+                </div>
             </div>
 
             <div id="auth-logged-in-view" style="display: none;">
@@ -7939,6 +7961,89 @@
 
     // Init SFX slider value
     (function(){ const el=document.getElementById('casino-sfx-vol'); const lbl=document.getElementById('casino-sfx-vol-val'); const p=Math.round((typeof sfxVolume==='number'?sfxVolume:0.8)*100); if(el) el.value=p; if(lbl) lbl.textContent=p+'%'; })();
+
+    function togglePasswordResetPanel(show) {
+        const panel = document.getElementById('auth-reset-panel');
+        const forgotWrap = document.getElementById('auth-forgot-link-wrap');
+        const msgEl = document.getElementById('auth-msg');
+        if (panel) panel.style.display = show ? 'block' : 'none';
+        if (forgotWrap) forgotWrap.style.display = show ? 'none' : 'block';
+        if (msgEl) msgEl.textContent = '';
+    }
+
+    async function requestPasswordResetCode() {
+        const email = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
+        const msgEl = document.getElementById('auth-msg');
+        if (!email || !email.includes('@')) {
+            if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = 'Введите Email выше для запроса кода.'; }
+            return;
+        }
+        try {
+            const resp = await fetch(apiUrl('/api/auth/forgot-password'), {
+                method: 'POST',
+                headers: Object.assign({ 'Content-Type': 'application/json' }, getAuthHeaders()),
+                body: JSON.stringify({ email })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+                if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = data.error || 'Не удалось запросить код.'; }
+                return;
+            }
+            if (msgEl) { msgEl.style.color = 'var(--success)'; msgEl.textContent = data.message || 'Код отправлен.'; }
+        } catch (e) {
+            if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = 'Ошибка связи с сервером.'; }
+        }
+    }
+
+    async function submitPasswordReset() {
+        const email = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
+        const code = (document.getElementById('reset-code-input')?.value || '').trim();
+        const newPassword = (document.getElementById('reset-new-pass-input')?.value || '');
+        const msgEl = document.getElementById('auth-msg');
+        if (!email || !email.includes('@')) {
+            if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = 'Введите корректный Email.'; }
+            return;
+        }
+        if (!code) {
+            if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = 'Введите код подтверждения.'; }
+            return;
+        }
+        if (newPassword.length < 6) {
+            if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = 'Новый пароль должен быть не короче 6 символов.'; }
+            return;
+        }
+        try {
+            const resp = await fetch(apiUrl('/api/auth/reset-password'), {
+                method: 'POST',
+                headers: Object.assign({ 'Content-Type': 'application/json' }, getAuthHeaders()),
+                body: JSON.stringify({ email, code, newPassword })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+                if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = data.error || 'Ошибка смены пароля.'; }
+                return;
+            }
+            if (data.token) {
+                try { setSessionToken(data.token); } catch {}
+            }
+            currentUserEmail = email;
+            if (typeof state === 'object' && state) {
+                if (typeof data.balance === 'number') state.balance = data.balance;
+                if (typeof data.welcomeClaimed === 'boolean') state.welcomeClaimed = data.welcomeClaimed;
+                if (typeof data.totalDepositedBsk === 'number') state.totalDepositedBsk = data.totalDepositedBsk;
+                if (typeof data.rounds === 'number') state.rounds = data.rounds;
+                if (typeof data.wins === 'number') state.wins = data.wins;
+            }
+            togglePasswordResetPanel(false);
+            if (typeof updateAuthUI === 'function' && data.user) updateAuthUI(data.user);
+            if (typeof syncUI === 'function') syncUI();
+            if (typeof closeModal === 'function') closeModal('auth-modal');
+            if (typeof showSiteAlert === 'function') showSiteAlert(data.message || 'Пароль обновлён!', false);
+        } catch (e) {
+            if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = 'Ошибка связи с сервером.'; }
+        }
+    }
+
 </script>
 </body>
 </html>
