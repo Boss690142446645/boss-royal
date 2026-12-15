@@ -7809,12 +7809,24 @@
             .sort((a, b) => (Number(b.totalBank) || 0) - (Number(a.totalBank) || 0) || (Number(b.balance) || 0) - (Number(a.balance) || 0));
 
         const medals = ['🥇', '🥈', '🥉'];
+        const curNickClean = sanitizePublicNick(
+            (document.getElementById('prof-nick')?.textContent || currentUserEmail || '')
+        ).toLowerCase();
+        const curStateBank = typeof getEffectiveBankForLevel === 'function'
+            ? getEffectiveBankForLevel()
+            : Math.max(Number(state.totalBankBsk) || 0, (Number(state.totalDepositedBsk) || 0) + (Number(state.balance) || 0));
+        const curStateLvl = typeof getLevelProgressInfo === 'function'
+            ? getLevelProgressInfo(curStateBank).lvl
+            : 1;
+        const curStateBal = Math.max(0, Math.floor(Number(state.balance) || 0));
+
         const formatRow = (p, idx, labelLvlPrefix) => {
-            const bal = Math.max(0, Math.floor(Number(p.balance) || 0));
+            const isSelfRow = Boolean(curNickClean && sanitizePublicNick(p.nick).toLowerCase() === curNickClean);
+            const bal = Math.max(0, Math.floor(Number(p.balance) || 0), isSelfRow ? curStateBal : 0);
             const dep = Math.max(0, Math.floor(Number(p.deposited ?? p.totalDepositedBsk) || 0));
-            const totalBank = Math.max(0, Math.floor(Number(p.totalBank ?? p.peakBank) || (dep + bal)));
+            const totalBank = Math.max(0, Math.floor(Number(p.totalBank ?? p.peakBank) || (dep + bal)), isSelfRow ? curStateBank : 0);
             const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
-            const lvl = Math.max(1, Math.floor(Number(p.level) || 1));
+            const lvl = Math.max(1, Math.floor(Number(p.level) || 1), isSelfRow ? curStateLvl : 1);
             const rankCls = idx === 0 ? ' is-rank-1' : '';
             const extraTag = totalBank > 0
                 ? `Банк: ${totalBank.toLocaleString('ru-RU')} BSK`

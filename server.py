@@ -1170,6 +1170,65 @@ def _check_anticheat_and_ban(st: dict, player_id: str, user_obj: dict | None, pl
 _TOWER_GAMES: dict[str, dict] = {}
 TOWER_MULTS = [1.25, 1.65, 2.20, 2.95, 4.00, 5.50, 7.80, 11.50]
 _TOWER_GAMES: dict[str, dict] = {}
+
+CASES_SERVER_DEFS = {
+    "starter": {
+        "price": 50,
+        "items": [
+            {"label": "15 BSK", "bsk": 15, "rarity": "common", "chance": "46%", "weight": 4600},
+            {"label": "35 BSK", "bsk": 35, "rarity": "common", "chance": "29%", "weight": 2900},
+            {"label": "60 BSK", "bsk": 60, "rarity": "rare", "chance": "15%", "weight": 1500},
+            {"label": "120 BSK", "bsk": 120, "rarity": "epic", "chance": "7%", "weight": 700},
+            {"label": "250 BSK", "bsk": 250, "rarity": "legendary", "chance": "2.4%", "weight": 240},
+            {"label": "500 BSK", "bsk": 500, "rarity": "mythic", "chance": "0.6%", "weight": 60},
+        ],
+    },
+    "vip": {
+        "price": 250,
+        "items": [
+            {"label": "100 BSK", "bsk": 100, "rarity": "common", "chance": "50%", "weight": 5000},
+            {"label": "200 BSK", "bsk": 200, "rarity": "common", "chance": "28%", "chance_num": 28, "weight": 2800},
+            {"label": "350 BSK", "bsk": 350, "rarity": "rare", "chance": "14%", "weight": 1400},
+            {"label": "600 BSK", "bsk": 600, "rarity": "epic", "chance": "5.5%", "weight": 550},
+            {"label": "1 200 BSK", "bsk": 1200, "rarity": "legendary", "chance": "2%", "weight": 200},
+            {"label": "2 500 BSK", "bsk": 2500, "rarity": "mythic", "chance": "0.5%", "weight": 50},
+        ],
+    },
+    "jackpot": {
+        "price": 1000,
+        "items": [
+            {"label": "400 BSK", "bsk": 400, "rarity": "common", "chance": "54%", "weight": 5400},
+            {"label": "800 BSK", "bsk": 800, "rarity": "common", "chance": "27%", "weight": 2700},
+            {"label": "1 500 BSK", "bsk": 1500, "rarity": "rare", "chance": "12%", "weight": 1200},
+            {"label": "3 000 BSK", "bsk": 3000, "rarity": "epic", "chance": "4.8%", "weight": 480},
+            {"label": "6 000 BSK", "bsk": 6000, "rarity": "legendary", "chance": "1.9%", "weight": 190},
+            {"label": "15 000 BSK", "bsk": 15000, "rarity": "mythic", "chance": "0.3%", "weight": 30},
+        ],
+    },
+    "legend": {
+        "price": 2500,
+        "items": [
+            {"label": "1 000 BSK", "bsk": 1000, "rarity": "common", "chance": "52%", "weight": 5200},
+            {"label": "2 000 BSK", "bsk": 2000, "rarity": "common", "chance": "26%", "weight": 2600},
+            {"label": "3 800 BSK", "bsk": 3800, "rarity": "rare", "chance": "13%", "weight": 1300},
+            {"label": "7 500 BSK", "bsk": 7500, "rarity": "epic", "chance": "6.2%", "weight": 620},
+            {"label": "15 000 BSK", "bsk": 15000, "rarity": "legendary", "chance": "2.3%", "weight": 230},
+            {"label": "35 000 BSK", "bsk": 35000, "rarity": "mythic", "chance": "0.5%", "weight": 50},
+        ],
+    },
+    "mythic": {
+        "price": 7500,
+        "items": [
+            {"label": "3 000 BSK", "bsk": 3000, "rarity": "common", "chance": "35%", "weight": 3500},
+            {"label": "5 500 BSK", "bsk": 5500, "rarity": "rare", "chance": "27%", "weight": 2700},
+            {"label": "9 500 BSK", "bsk": 9500, "rarity": "epic", "chance": "19%", "weight": 1900},
+            {"label": "18 000 BSK", "bsk": 18000, "rarity": "legendary", "chance": "12%", "weight": 1200},
+            {"label": "42 000 BSK", "bsk": 42000, "rarity": "mythic", "chance": "5.5%", "weight": 550},
+            {"label": "95 000 BSK", "bsk": 95000, "rarity": "mythic", "chance": "1.5%", "weight": 150},
+        ],
+    },
+}
+
 _VAULT_GAMES: dict[str, dict] = {}
 VAULT_CURVES = {
     3: [1.85, 3.40, 6.20],
@@ -1236,7 +1295,7 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
             peak_bank = max(peak_bank, prev["peakBank"], total_bank)
             rounds = max(rounds, prev["rounds"])
             wins_cnt = max(wins_cnt, prev["wins"])
-        lvl = _calc_account_level(max(dep, total_bank))
+        lvl = _calc_account_level(max(dep, total_bank, peak_bank))
         merged_by_key[dedup_key] = {
             "nick": clean_n,
             "balance": bal,
@@ -2253,6 +2312,76 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "won": won,
                 "mult": used_mult,
                 "payout": payout,
+                "balance": pl["balance"],
+            }
+
+        if path == "/api/games/cases/open":
+            case_id = str(body.get("caseId") or "mythic").strip().lower()
+            c_def = CASES_SERVER_DEFS.get(case_id) or CASES_SERVER_DEFS["mythic"]
+            count = int(body.get("count") or 1)
+            if count not in (1, 3, 4, 5):
+                count = 1
+            unit_price = int(c_def["price"])
+            total_cost = unit_price * count
+            if int(pl.get("balance", 0)) < total_cost:
+                return 400, {"ok": False, "error": f"Недостаточно BSK для открытия ({total_cost} BSK)."}
+
+            pl["balance"] = max(0, int(pl.get("balance", 0)) - total_cost)
+            pl["rounds"] = int(pl.get("rounds") or 0) + count
+            pl["lastActive"] = int(_now())
+            if session_user:
+                session_user["balance"] = pl["balance"]
+                session_user["rounds"] = pl["rounds"]
+
+            pool = c_def["items"]
+            total_w = sum(int(it.get("weight", 1)) for it in pool) or 1
+            rolls = []
+            total_payout = 0
+            best_drop = None
+            for _ in range(count):
+                r_num = secrets.randbelow(total_w)
+                acc = 0
+                won_idx = 0
+                for idx_i, it in enumerate(pool):
+                    acc += int(it.get("weight", 1))
+                    if r_num < acc:
+                        won_idx = idx_i
+                        break
+                chosen = dict(pool[won_idx])
+                bsk_val = int(chosen.get("bsk", 0))
+                total_payout += bsk_val
+                if best_drop is None or bsk_val > int(best_drop.get("bsk", 0)):
+                    best_drop = chosen
+                rolls.append({
+                    "wonIndex": won_idx,
+                    "wonItem": chosen,
+                    "payout": bsk_val,
+                })
+
+            pl["balance"] = max(0, min(MAX_BALANCE, int(pl.get("balance", 0)) + total_payout))
+            if total_payout > 0:
+                pl["wins"] = int(pl.get("wins") or 0) + 1
+            if session_user:
+                session_user["balance"] = pl["balance"]
+                session_user["wins"] = pl["wins"]
+
+            if best_drop and int(best_drop.get("bsk", 0)) >= 5000:
+                _push_live_event(
+                    st,
+                    pl.get("nick", "Игрок"),
+                    "Boss Cases",
+                    f"выбил {best_drop.get('label')} ({str(best_drop.get('rarity', '')).upper()}) из кейса!",
+                    int(best_drop.get("bsk", 0)),
+                )
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "caseId": case_id,
+                "count": count,
+                "cost": total_cost,
+                "payout": total_payout,
+                "delta": total_payout - total_cost,
+                "results": rolls,
                 "balance": pl["balance"],
             }
 
