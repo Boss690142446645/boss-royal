@@ -2470,6 +2470,78 @@
     }
 }
 
+    
+/* === BOSS ROYAL MENU & VISUAL FX v21 === */
+@keyframes brNavShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+@keyframes brTagPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); transform: scale(1); }
+    50% { box-shadow: 0 0 10px 2px rgba(16, 185, 129, 0.25); transform: scale(1.04); }
+}
+
+@keyframes brViewFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.sidebar {
+    background: linear-gradient(180deg, rgba(13, 18, 26, 0.98) 0%, rgba(9, 13, 20, 0.99) 100%);
+    box-shadow: 4px 0 28px rgba(0, 0, 0, 0.45);
+}
+
+.nav-item {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s ease, background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.nav-item::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(245, 185, 66, 0.12) 50%, transparent 75%);
+    background-size: 200% 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.nav-item:hover {
+    transform: translateX(3px);
+    border-color: rgba(245, 185, 66, 0.35);
+    box-shadow: 0 4px 16px rgba(245, 185, 66, 0.12);
+}
+
+.nav-item:hover::after {
+    opacity: 1;
+    animation: brNavShimmer 1.6s linear infinite;
+}
+
+.nav-item.active {
+    background: linear-gradient(90deg, rgba(245, 185, 66, 0.18) 0%, rgba(245, 185, 66, 0.05) 100%);
+    border-color: rgba(245, 185, 66, 0.55);
+    box-shadow: 0 0 18px rgba(245, 185, 66, 0.16), inset 3px 0 0 #f5b942;
+}
+
+.dev-tag-mini {
+    animation: brTagPulse 2.4s ease-in-out infinite;
+}
+
+.view-section.active {
+    animation: brViewFadeIn 0.22s ease-out;
+}
+
+.game-card {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.game-card:hover {
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45), 0 0 20px rgba(245, 185, 66, 0.16);
+}
+
     </style>
 </head>
 <body>
@@ -7680,6 +7752,33 @@
             return;
         }
 
+        const dedupMap = new Map();
+        lastLeaderboardCache.forEach(row => {
+            if (!row || typeof row !== 'object') return;
+            const cn = sanitizePublicNick(row.nick);
+            const key = cn.toLowerCase();
+            const prev = dedupMap.get(key);
+            if (!prev) {
+                dedupMap.set(key, { ...row, nick: cn });
+            } else {
+                dedupMap.set(key, {
+                    ...prev,
+                    ...row,
+                    nick: cn,
+                    balance: Math.max(Number(prev.balance) || 0, Number(row.balance) || 0),
+                    deposited: Math.max(Number(prev.deposited) || 0, Number(row.deposited) || 0),
+                    totalBank: Math.max(Number(prev.totalBank) || 0, Number(row.totalBank) || 0),
+                    peakBank: Math.max(Number(prev.peakBank) || 0, Number(row.peakBank) || 0),
+                    level: Math.max(Number(prev.level) || 1, Number(row.level) || 1),
+                    rounds: Math.max(Number(prev.rounds) || 0, Number(row.rounds) || 0),
+                    wins: Math.max(Number(prev.wins) || 0, Number(row.wins) || 0),
+                });
+            }
+        });
+        const cleanRows = Array.from(dedupMap.values())
+            .filter(r => (Number(r.totalBank) || 0) > 0 || (Number(r.balance) || 0) > 0 || (Number(r.rounds) || 0) > 0)
+            .sort((a, b) => (Number(b.totalBank) || 0) - (Number(a.totalBank) || 0) || (Number(b.balance) || 0) - (Number(a.balance) || 0));
+
         const medals = ['🥇', '🥈', '🥉'];
         const formatRow = (p, idx, labelLvlPrefix) => {
             const bal = Math.max(0, Math.floor(Number(p.balance) || 0));
@@ -7705,10 +7804,10 @@
         };
 
         if (sideBox) {
-            sideBox.innerHTML = lastLeaderboardCache.slice(0, 5).map((p, idx) => formatRow(p, idx, 'LVL')).join('');
+            sideBox.innerHTML = cleanRows.slice(0, 5).map((p, idx) => formatRow(p, idx, 'LVL')).join('');
         }
         if (modBox) {
-            modBox.innerHTML = lastLeaderboardCache.map((p, idx) => formatRow(p, idx, 'Уровень')).join('');
+            modBox.innerHTML = cleanRows.map((p, idx) => formatRow(p, idx, 'Уровень')).join('');
         }
     }
 

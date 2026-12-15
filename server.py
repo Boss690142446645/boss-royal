@@ -1226,7 +1226,7 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
         wins_cnt = max(0, int(rec.get("wins", 0) or 0), int(u_obj.get("wins", 0) or 0) if isinstance(u_obj, dict) else 0)
         if bal == 0 and rounds == 0 and dep == 0 and total_bank == 0:
             return
-        dedup_key = f"email:{em}" if em else f"nick:{clean_n.lower()}"
+        dedup_key = f"nick:{clean_n.lower()}" if clean_n else (f"email:{em}" if em else "unknown")
         prev = merged_by_key.get(dedup_key)
         if prev:
             bal = max(bal, prev["balance"])
@@ -2590,9 +2590,15 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
                 1 for p in st.get("players", {}).values()
                 if isinstance(p, dict) and (now_ts - int(p.get("lastActive", 0))) <= 25
             )
+            pl_clean_nick = _sanitize_public_nick(pl.get("nick") or (session_user.get("nick") if session_user else None)).lower()
+            pl_clean_email = str(pl.get("email") or (session_user.get("email") if session_user else "") or "").strip().lower()
             orders_list = [
                 o for o in st.get("orders", {}).values()
-                if o.get("playerId") == player_id or (pl.get("email") and o.get("targetEmail") == pl.get("email"))
+                if isinstance(o, dict) and (
+                    o.get("playerId") == player_id
+                    or (pl_clean_email and str(o.get("targetEmail") or "").strip().lower() == pl_clean_email)
+                    or (pl_clean_nick and _sanitize_public_nick(o.get("playerId")).lower() == pl_clean_nick)
+                )
             ]
             is_banned = bool(pl.get("banned")) or bool(session_user and session_user.get("banned"))
             ban_reason = (session_user or pl).get("banReason") or "Аккаунт заблокирован навсегда за нарушение правил."
