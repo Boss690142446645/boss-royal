@@ -4262,11 +4262,13 @@
         const heroBtn = document.getElementById('hero-auth-btn');
 
         if (userObj) {
+            const cleanDisplayNick = sanitizePublicNick(userObj.nick);
+            userObj.nick = cleanDisplayNick;
             loggedOut.style.display = 'none';
             loggedIn.style.display = 'block';
-            sideLbl.textContent = userObj.nick;
-            heroBtn.textContent = `👤 ${userObj.nick}`;
-            document.getElementById('prof-nick').textContent = userObj.nick;
+            sideLbl.textContent = cleanDisplayNick;
+            heroBtn.textContent = `👤 ${cleanDisplayNick}`;
+            document.getElementById('prof-nick').textContent = cleanDisplayNick;
             const profEmailEl = document.getElementById('prof-email');
             if (profEmailEl) {
                 const emailVal = userObj.email || currentUserEmail || '';
@@ -4905,7 +4907,7 @@
 
     function sanitizePublicNick(rawNick) {
             let txt = String(rawNick || 'Player').trim();
-            txt = txt.replace(/\s*\([^)]*\)/g, '').trim();
+            txt = txt.replace(/\s*\([^)]*\)/g, '').replace(/\s*\(.*$/g, '').trim();
             if (txt.includes('@')) txt = txt.split('@')[0].trim();
             return txt.slice(0, 24) || 'Player';
         }

@@ -151,7 +151,8 @@ def _hash_password(password: str, salt: str) -> str:
 
 
 def _default_player(player_id: str, nick: str | None = None, email: str | None = None) -> dict:
-    clean_nick = (nick or player_id or "Player").strip()[:24] or "Player"
+    raw_base = nick if (nick and str(nick).strip()) else (player_id or "Player")
+    clean_nick = _sanitize_public_nick(raw_base)
     return {
         "playerId": player_id,
         "nick": clean_nick,
@@ -159,6 +160,8 @@ def _default_player(player_id: str, nick: str | None = None, email: str | None =
         "balance": 0,
         "welcomeClaimed": False,
         "totalDepositedBsk": 0,
+        "totalBankBsk": 0,
+        "peakBankBsk": 0,
         "rounds": 0,
         "wins": 0,
         "lastActive": int(_now()),
@@ -283,6 +286,40 @@ def _load_state_unlocked() -> dict:
     return _default_state()
 
 
+def _write_json_atomic(target: Path, payload: dict | list) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2)
+    tmp = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+    tmp.write_text(serialized, encoding="utf-8")
+    os.replace(tmp, target)
+
+
+def _sync_split_files(st: dict) -> None:
+    try:
+        accounts_payload = {
+            "users": st.get("users", {}),
+            "updatedAt": int(_now()),
+        }
+        levels_tops_payload = {
+            "players": st.get("players", {}),
+            "levelFormula": "dep_and_bank_tiers",
+            "updatedAt": int(_now()),
+        }
+        orders_sessions_payload = {
+            "orders": st.get("orders", {}),
+            "tokens": st.get("tokens", {}),
+            "tgOffset": st.get("tgOffset", 0),
+            "siteMode": st.get("siteMode", "open"),
+            "siteNotice": st.get("siteNotice", ""),
+            "updatedAt": int(_now()),
+        }
+        _write_json_atomic(DATA_DIR / "accounts_data.json", accounts_payload)
+        _write_json_atomic(DATA_DIR / "levels_tops_data.json", levels_tops_payload)
+        _write_json_atomic(DATA_DIR / "orders_sessions_data.json", orders_sessions_payload)
+    except Exception:
+        pass
+
+
 def save_state(st: dict) -> None:
     with _state_lock:
         now_ts = _now()
@@ -291,16 +328,14 @@ def save_state(st: dict) -> None:
                 k: v for k, v in st["tokens"].items()
                 if isinstance(v, dict) and float(v.get("exp", 0)) > now_ts
             }
-        serialized = json.dumps(st, ensure_ascii=False, indent=2)
-        tmp = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.tmp")
-        tmp.write_text(serialized, encoding="utf-8")
         try:
             if STATE_FILE.exists():
                 bak = STATE_FILE.with_name(f"{STATE_FILE.name}.bak")
                 bak.write_text(STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
         except Exception:
             pass
-        os.replace(tmp, STATE_FILE)
+        _write_json_atomic(STATE_FILE, st)
+        _sync_split_files(st)
         try:
             if LEGACY_STATE_FILE != STATE_FILE and LEGACY_STATE_FILE.exists():
                 LEGACY_STATE_FILE.write_text(serialized, encoding="utf-8")
@@ -923,10 +958,31 @@ def _issue_session_token(st: dict, email: str) -> str:
 
 
 def _sync_player_with_user(st: dict, player_id: str, user: dict) -> dict:
-    email = user["email"]
-    nick = user["nick"]
+    email = str(user.get("email") or "").strip().lower()
+    nick = _sanitize_public_nick(user.get("nick"))
+    user["nick"] = nick
     canonical_pid = f"{nick} ({email})"
     pl_canon = get_or_create_player(st, canonical_pid, nick=nick, email=email)
+    pl_canon["nick"] = nick
+    pl_canon["email"] = email
+
+    dup_keys = []
+    for pid_k, p_obj in list(st.get("players", {}).items()):
+        if not isinstance(p_obj, dict) or pid_k == canonical_pid:
+            continue
+        p_em = str(p_obj.get("email") or "").strip().lower()
+        if p_em == email or f"({email})" in pid_k.lower():
+            user["balance"] = min(MAX_BALANCE, max(int(user.get("balance", 0)), int(p_obj.get("balance", 0))))
+            user["totalDepositedBsk"] = max(int(user.get("totalDepositedBsk", 0)), int(p_obj.get("totalDepositedBsk", 0)))
+            user["totalBankBsk"] = min(MAX_BALANCE * 4, max(int(user.get("totalBankBsk", 0)), int(p_obj.get("totalBankBsk", 0))))
+            user["peakBankBsk"] = min(MAX_BALANCE * 4, max(int(user.get("peakBankBsk", 0)), int(p_obj.get("peakBankBsk", 0))))
+            user["rounds"] = max(int(user.get("rounds", 0)), int(p_obj.get("rounds", 0)))
+            user["wins"] = max(int(user.get("wins", 0)), int(p_obj.get("wins", 0)))
+            if p_obj.get("welcomeClaimed"):
+                user["welcomeClaimed"] = True
+            dup_keys.append(pid_k)
+    for dk in dup_keys:
+        st.get("players", {}).pop(dk, None)
 
     account_welcome = bool(user.get("welcomeClaimed", False))
 
@@ -1018,6 +1074,7 @@ def _merge_guest_progress_into_user(st: dict, guest_id: str, user: dict) -> None
 def _sanitize_public_nick(raw_nick: str | None) -> str:
     txt = str(raw_nick or "Player").strip()
     txt = re.sub(r"\s*\([^)]*\)", "", txt).strip()
+    txt = re.sub(r"\s*\(.*$", "", txt).strip()
     if "@" in txt:
         txt = txt.split("@", 1)[0].strip()
     txt = re.sub(r"[<>]", "", txt).strip()
@@ -1133,22 +1190,45 @@ def _push_live_event(st: dict, nick: str, game: str, text_ru: str, win_bsk: int)
 
 
 def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
-    items = []
+    merged_by_key: dict[str, dict] = {}
+    users_map = st.get("users", {})
     for p in st.get("players", {}).values():
         if not isinstance(p, dict):
             continue
-        bal = max(0, int(p.get("balance", 0)))
-        rounds = max(0, int(p.get("rounds", 0)))
-        dep = max(0, int(p.get("totalDepositedBsk", 0)))
-        total_bank = max(0, int(p.get("totalBankBsk", 0)), dep + bal)
-        peak_bank = max(0, int(p.get("peakBankBsk", 0)), bal, total_bank)
+        em = str(p.get("email") or "").strip().lower()
+        u_rec = users_map.get(em) if em else None
+        clean_n = _sanitize_public_nick((u_rec.get("nick") if isinstance(u_rec, dict) else None) or p.get("nick"))
+        bal = max(0, int(p.get("balance", 0)), int(u_rec.get("balance", 0)) if isinstance(u_rec, dict) else 0)
+        rounds = max(0, int(p.get("rounds", 0)), int(u_rec.get("rounds", 0)) if isinstance(u_rec, dict) else 0)
+        dep = max(0, int(p.get("totalDepositedBsk", 0)), int(u_rec.get("totalDepositedBsk", 0)) if isinstance(u_rec, dict) else 0)
+        total_bank = max(
+            0,
+            int(p.get("totalBankBsk", 0)),
+            int(u_rec.get("totalBankBsk", 0)) if isinstance(u_rec, dict) else 0,
+            dep + bal,
+        )
+        peak_bank = max(
+            0,
+            int(p.get("peakBankBsk", 0)),
+            int(u_rec.get("peakBankBsk", 0)) if isinstance(u_rec, dict) else 0,
+            bal,
+            total_bank,
+        )
+        wins_cnt = max(0, int(p.get("wins", 0)), int(u_rec.get("wins", 0)) if isinstance(u_rec, dict) else 0)
         if bal == 0 and rounds == 0 and dep == 0 and total_bank == 0:
             continue
-        lvl_basis = max(dep, total_bank)
-        lvl = _calc_account_level(lvl_basis)
-        wins_cnt = max(0, int(p.get("wins", 0)))
-        items.append({
-            "nick": _sanitize_public_nick(p.get("nick")),
+        dedup_key = f"email:{em}" if em else f"nick:{clean_n.lower()}"
+        prev = merged_by_key.get(dedup_key)
+        if prev:
+            bal = max(bal, prev["balance"])
+            dep = max(dep, prev["deposited"])
+            total_bank = max(total_bank, prev["totalBank"], dep + bal)
+            peak_bank = max(peak_bank, prev["peakBank"], total_bank)
+            rounds = max(rounds, prev["rounds"])
+            wins_cnt = max(wins_cnt, prev["wins"])
+        lvl = _calc_account_level(max(dep, total_bank))
+        merged_by_key[dedup_key] = {
+            "nick": clean_n,
             "balance": bal,
             "deposited": dep,
             "totalBank": total_bank,
@@ -1156,7 +1236,8 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
             "level": lvl,
             "rounds": rounds,
             "wins": wins_cnt,
-        })
+        }
+    items = list(merged_by_key.values())
     items.sort(key=lambda x: (x["totalBank"], x["balance"], x["level"], x["rounds"]), reverse=True)
     return items[:limit]
 
