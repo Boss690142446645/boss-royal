@@ -7322,7 +7322,9 @@
         starter: `<svg viewBox="0 0 24 24" fill="none" stroke="#f5b942" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>`,
         vip: `<svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 12v2"/><path d="M3 13h18"/></svg>`,
         jackpot: `<svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18l1.5-10-5.5 4L12 5 7 12 1.5 8 3 18z"/><path d="M3 20h18"/></svg>`,
-        legend: `<svg viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.4 21 12 17.5 5.6 21 7 14 2 9.3 9 8.5 12 2"/></svg>`
+        legend: `<svg viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.4 21 12 17.5 5.6 21 7 14 2 9.3 9 8.5 12 2"/></svg>`,
+        mythic: `<svg viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5.25-3.4 9.74-8 11-4.6-1.26-8-5.75-8-11V6l8-4z"/><path d="M12 8l2.5 4.5L12 17l-2.5-4.5L12 8z"/></svg>`,
+        overload: `<svg viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5.25-3.4 9.74-8 11-4.6-1.26-8-5.75-8-11V6l8-4z"/><path d="M12 8l2.5 4.5L12 17l-2.5-4.5L12 8z"/></svg>`
     };
 
     const RARITY_SVG_ICONS = {
@@ -7542,7 +7544,7 @@
         const titleEl = document.getElementById('case-active-title');
         const subEl = document.getElementById('case-active-sub');
         const btnEl = document.getElementById('case-open-btn');
-        if (iconEl) iconEl.innerHTML = CASE_SVG_ICONS[id] || '';
+        if (iconEl) iconEl.innerHTML = CASE_SVG_ICONS[id] || CASE_SVG_ICONS.mythic || CASE_SVG_ICONS.legend || '';
         if (titleEl) titleEl.textContent = cfg.name;
         if (subEl) subEl.textContent = `Стоимость открытия: ${cfg.price} BSK • Честный серверный RNG`;
         updateCaseOpenButtonLabel();
