@@ -4416,7 +4416,7 @@ html[data-winter="on"] .game-card:hover {
             const postWithTimeout = async (ep, bodyObj) => {
                 const baseUrl = String(BACKEND_URL || window.location.origin || '').replace(/\/+$/, '');
                 const ctrl = new AbortController();
-                const tId = setTimeout(() => ctrl.abort(), 6000);
+                const tId = setTimeout(() => ctrl.abort(), 2500);
                 try {
                     const r = await fetch(`${baseUrl}${ep}`, {
                         method: 'POST',
@@ -5446,10 +5446,18 @@ html[data-winter="on"] .game-card:hover {
             const playerId = getCurrentPlayerIdentity();
             const base = String(BACKEND_URL || '').replace(/\/+$/, '');
             const tok = getSessionToken();
-            const res = await fetch(`${base}/api/sync?playerId=${encodeURIComponent(playerId)}`, {
-                cache: 'no-store',
-                headers: tok ? { 'X-Session-Token': tok } : {}
-            });
+            const syncCtrl = new AbortController();
+            const syncTimer = setTimeout(() => syncCtrl.abort(), 3000);
+            let res;
+            try {
+                res = await fetch(`${base}/api/sync?playerId=${encodeURIComponent(playerId)}`, {
+                    cache: 'no-store',
+                    headers: tok ? { 'X-Session-Token': tok } : {},
+                    signal: syncCtrl.signal
+                });
+            } finally {
+                clearTimeout(syncTimer);
+            }
             if (!res.ok) {
                 if (!getSessionToken()) {
                     currentUserEmail = null;
@@ -7261,7 +7269,7 @@ html[data-winter="on"] .game-card:hover {
     async function takeCrash() {
         if (!crashState || crashState.phase !== 'flying') return;
         const takeBtn = document.getElementById('crash-take-btn');
-        takeBtn.disabled = true;
+        if (takeBtn) takeBtn.disabled = true;
 
         try {
             const resp = await apiPost('/api/games/crash/cashout', {
@@ -7280,12 +7288,14 @@ html[data-winter="on"] .game-card:hover {
             if (resp.crash) {
                 applyLiveCrashSnapshot(resp.crash);
             }
-            document.getElementById('crash-status').textContent = `Забрали +${payout} BSK на ${usedMult.toFixed(2)}x!`;
+            const stEl = document.getElementById('crash-status');
+            if (stEl) stEl.textContent = `Забрали +${payout} BSK на ${usedMult.toFixed(2)}x!`;
             pushHist('crash-history', 'win', `${usedMult.toFixed(2)}x`);
             recordBetHistory('Royal Crash', stakeVal, `${usedMult.toFixed(2)}x`, payout - stakeVal);
             playWinSound();
         } catch (err) {
-            document.getElementById('crash-status').textContent = err.message || 'Ошибка фиксации выигрыша';
+            const stEl = document.getElementById('crash-status');
+            if (stEl) stEl.textContent = err.message || 'Ошибка фиксации выигрыша';
             updateCrashControls();
         }
     }
