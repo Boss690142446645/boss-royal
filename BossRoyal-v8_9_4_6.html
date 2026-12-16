@@ -2551,9 +2551,134 @@
     transform: scale(0.97) !important;
 }
 
+    
+/* === BOSS ROYAL WINTER VIBE & LIVE FX v25 === */
+#br-winter-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 9990;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+}
+
+html[data-winter="on"] #br-winter-canvas {
+    opacity: 0.88;
+}
+
+@keyframes brAuroraDrift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes brFrostPulse {
+    0%, 100% { box-shadow: 0 0 18px rgba(125, 211, 252, 0.14), inset 0 1px 0 rgba(224, 242, 254, 0.16); }
+    50% { box-shadow: 0 0 28px rgba(125, 211, 252, 0.26), inset 0 1px 0 rgba(224, 242, 254, 0.28); }
+}
+
+@keyframes brGoldAura {
+    0%, 100% { box-shadow: 0 0 14px rgba(245, 185, 66, 0.22); }
+    50% { box-shadow: 0 0 24px rgba(245, 185, 66, 0.42); }
+}
+
+@keyframes brFloatIcon {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3px); }
+}
+
+.lvl-pill, .balance-pill {
+    animation: brGoldAura 3.4s ease-in-out infinite;
+}
+
+.game-card .game-icon, .case-icon-badge {
+    animation: brFloatIcon 3.2s ease-in-out infinite;
+}
+
+.btn-gold {
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-gold::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: skewX(-20deg);
+    transition: left 0.45s ease;
+    pointer-events: none;
+}
+
+.btn-gold:hover::after {
+    left: 160%;
+}
+
+html[data-winter="on"] body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #38bdf8, #e0f2fe, #f5b942, #7dd3fc, #38bdf8);
+    background-size: 250% 100%;
+    animation: brAuroraDrift 7s linear infinite;
+    z-index: 9995;
+    pointer-events: none;
+}
+
+html[data-winter="on"] .hero-banner {
+    background:
+        radial-gradient(circle at 85% 20%, rgba(125, 211, 252, 0.18), transparent 48%),
+        radial-gradient(circle at 15% 80%, rgba(245, 185, 66, 0.15), transparent 52%),
+        linear-gradient(135deg, rgba(16, 24, 38, 0.96), rgba(11, 18, 29, 0.98)) !important;
+    border-color: rgba(125, 211, 252, 0.32) !important;
+    animation: brFrostPulse 4.5s ease-in-out infinite;
+}
+
+html[data-winter="on"] .sidebar {
+    border-right-color: rgba(125, 211, 252, 0.22) !important;
+}
+
+html[data-winter="on"] .topbar {
+    border-bottom-color: rgba(125, 211, 252, 0.2) !important;
+}
+
+html[data-winter="on"] .modal-box {
+    border-color: rgba(125, 211, 252, 0.3) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 30px rgba(125, 211, 252, 0.12) !important;
+}
+
+html[data-winter="on"] .game-card:hover {
+    border-color: rgba(125, 211, 252, 0.48) !important;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5), 0 0 24px rgba(125, 211, 252, 0.2) !important;
+}
+
+.br-sparkle-dot {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    animation: brSparkleFly 0.55s ease-out forwards;
+}
+
+@keyframes brSparkleFly {
+    0% { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
+}
+
     </style>
 </head>
 <body>
+    <canvas id="br-winter-canvas"></canvas>
 <div id="br-auth-gate" style="position:fixed;inset:0;z-index:10000;background:radial-gradient(circle at top,#162033 0%,#070a0f 72%);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;">
     <div style="width:100%;max-width:430px;background:#111827;border:1px solid rgba(245,185,66,0.32);border-radius:18px;padding:28px 24px;box-shadow:0 24px 60px rgba(0,0,0,0.72);">
         <div style="text-align:center;margin-bottom:20px;">
@@ -3862,6 +3987,11 @@
                 <button class="btn btn-dark" id="sfx-btn" onclick="toggleSfx()">🔊 Вкл</button>
             </div>
 
+            <div class="setting-item">
+                <span data-i18n="set_winter">❄️ Зимний вайб и эффекты</span>
+                <button class="btn btn-dark" id="winter-btn" onclick="toggleWinterVibe()">❄️ Вкл</button>
+            </div>
+
             <div class="setting-item" style="border-bottom: none;">
                 <span data-i18n="set_music">Музыка казино (Плейлист)</span>
                 <button class="btn btn-gold" style="padding: 6px 12px;" onclick="closeModal('settings-modal'); openModal('playlist-modal');">🎵 Открыть плейлист</button>
@@ -4910,6 +5040,8 @@
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         document.getElementById('theme-btn').textContent = isDark ? '🌙 Темная' : '☀️ Светлая';
         document.getElementById('sfx-btn').textContent = sfxEnabled ? '🔊 Вкл' : '🔇 Выкл';
+        const wBtn = document.getElementById('winter-btn');
+        if (wBtn) wBtn.textContent = winterVibeEnabled ? '❄️ Вкл' : '⚪ Выкл';
         document.getElementById('music-btn').textContent = musicEnabled ? '⏸ Пауза' : '🎵 Вкл';
         const hdrPlBtn = document.getElementById('hdr-playlist-btn');
         if (hdrPlBtn) hdrPlBtn.classList.toggle('is-playing', Boolean(musicEnabled));
@@ -8009,7 +8141,7 @@
             hero_desc: 'Играйте в авторские игры BOSS ROYAL, открывайте кейсы, повышайте уровень аккаунта и выводите выигрыши в любое время.',
             hero_bonus: '🎁 Забрать приветственный бонус 50 BSK', cat_games: '🎮 Игры (5)', cat_cases: '🎁 Кейсы',
             set_title: 'Настройки', set_lang: 'Язык сайта', set_theme: 'Тема оформления',
-            set_sfx: 'Звуковые эффекты', set_music: 'Музыка казино (Плейлист)', rules_title: 'Правила платформы BOSS ROYAL'
+            set_sfx: 'Звуковые эффекты', set_winter: '❄️ Зимний вайб и эффекты', set_music: 'Музыка казино (Плейлист)', rules_title: 'Правила платформы BOSS ROYAL'
         },
         en: {
             nav_sections: 'Sections', nav_lobby: 'Lobby', nav_cases: 'Cases', soon_tag: 'Soon',
@@ -8019,7 +8151,7 @@
             hero_desc: 'Play original games, level up every 500 BSK deposited, and withdraw winnings anytime.',
             hero_bonus: '🎁 Claim 50 BSK Welcome Bonus', cat_games: '🎮 Games (5)', cat_cases: '🎁 Cases',
             set_title: 'Settings', set_lang: 'Site Language', set_theme: 'Theme',
-            set_sfx: 'Sound Effects', set_music: 'Casino Music (Playlist)', rules_title: 'BOSS ROYAL Platform Rules'
+            set_sfx: 'Sound Effects', set_winter: '❄️ Winter Vibe & FX', set_music: 'Casino Music (Playlist)', rules_title: 'BOSS ROYAL Platform Rules'
         },
         uk: {
             nav_sections: 'Розділи', nav_lobby: 'Лобі', nav_cases: 'Кейси', soon_tag: 'В розробці',
@@ -8064,6 +8196,7 @@
                 lang: currentLang,
                 theme: document.documentElement.getAttribute('data-theme') || 'dark',
                 sfx: sfxEnabled,
+                winter: winterVibeEnabled,
                 music: musicEnabled,
                 trackIdx: currentTrackIdx,
                 musicVol: musicVolume
@@ -8078,6 +8211,8 @@
             if (raw.lang) applySiteLanguage(raw.lang);
             if (raw.theme) document.documentElement.setAttribute('data-theme', raw.theme);
             if (typeof raw.sfx === 'boolean') sfxEnabled = raw.sfx;
+            if (typeof raw.winter === 'boolean') winterVibeEnabled = raw.winter;
+            applyWinterVibeState();
             if (typeof raw.musicVol === 'number') {
                 musicVolume = Math.max(0, Math.min(1, raw.musicVol));
                 casinoAudio.volume = musicVolume;
@@ -8097,6 +8232,7 @@
         window._brServerAuthenticated = Boolean(getSessionToken() && currentUserEmail && !window._brManualLogout);
         updateAuthGateVisibility();
         loadPrefs();
+        applyWinterVibeState();
         syncUI();
         buildMinesBoard();
         renderRoulStrip();
@@ -8223,6 +8359,125 @@
         }
     }
 
-</script>
+
+    let winterVibeEnabled = true;
+    let _winterAnimFrame = null;
+    let _snowflakes = [];
+
+    function applyWinterVibeState() {
+        document.documentElement.setAttribute('data-winter', winterVibeEnabled ? 'on' : 'off');
+        const wBtn = document.getElementById('winter-btn');
+        if (wBtn) wBtn.textContent = winterVibeEnabled ? '❄️ Вкл' : '⚪ Выкл';
+        if (winterVibeEnabled) {
+            startWinterSnowEngine();
+        } else {
+            stopWinterSnowEngine();
+        }
+    }
+
+    function toggleWinterVibe() {
+        winterVibeEnabled = !winterVibeEnabled;
+        applyWinterVibeState();
+        savePrefs();
+        if (typeof playTone === 'function') {
+            playTone(winterVibeEnabled ? 660 : 380, 0.05, 'sine', 0.06);
+        }
+    }
+
+    function startWinterSnowEngine() {
+        const canvas = document.getElementById('br-winter-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const resizeCanvas = () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        };
+        if (!canvas._brResizeBound) {
+            window.addEventListener('resize', resizeCanvas);
+            canvas._brResizeBound = true;
+        }
+        resizeCanvas();
+
+        const count = Math.min(75, Math.max(35, Math.floor(window.innerWidth / 22)));
+        if (_snowflakes.length !== count) {
+            _snowflakes = Array.from({ length: count }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: 1.2 + Math.random() * 2.6,
+                vy: 0.45 + Math.random() * 1.15,
+                vx: (Math.random() - 0.5) * 0.45,
+                alpha: 0.25 + Math.random() * 0.65,
+                gold: Math.random() < 0.14
+            }));
+        }
+
+        if (_winterAnimFrame) return;
+        const tick = () => {
+            if (!winterVibeEnabled) {
+                _winterAnimFrame = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                return;
+            }
+            if (!document.hidden) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = 0; i < _snowflakes.length; i++) {
+                    const f = _snowflakes[i];
+                    f.x += f.vx + Math.sin(f.y * 0.015) * 0.25;
+                    f.y += f.vy;
+                    if (f.y > canvas.height + 6) {
+                        f.y = -6;
+                        f.x = Math.random() * canvas.width;
+                    }
+                    if (f.x > canvas.width + 6) f.x = -6;
+                    if (f.x < -6) f.x = canvas.width + 6;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = f.gold
+                        ? `rgba(245, 185, 66, ${f.alpha})`
+                        : `rgba(224, 242, 254, ${f.alpha})`;
+                    ctx.fill();
+                }
+            }
+            _winterAnimFrame = requestAnimationFrame(tick);
+        };
+        _winterAnimFrame = requestAnimationFrame(tick);
+    }
+
+    function stopWinterSnowEngine() {
+        if (_winterAnimFrame) {
+            cancelAnimationFrame(_winterAnimFrame);
+            _winterAnimFrame = null;
+        }
+        const canvas = document.getElementById('br-winter-canvas');
+        if (canvas) {
+            const ctx = canvas.getContext('2d');
+            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+
+    document.addEventListener('click', function(e) {
+        const target = e.target && e.target.closest ? e.target.closest('.btn-gold, .game-card, .case-pick-card') : null;
+        if (!target) return;
+        const palette = winterVibeEnabled
+            ? ['#e0f2fe', '#7dd3fc', '#f5b942', '#bae6fd']
+            : ['#f5b942', '#fbbf24', '#34d399', '#fde68a'];
+        for (let i = 0; i < 6; i++) {
+            const dot = document.createElement('span');
+            dot.className = 'br-sparkle-dot';
+            const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.5;
+            const dist = 16 + Math.random() * 20;
+            dot.style.left = `${e.clientX}px`;
+            dot.style.top = `${e.clientY}px`;
+            dot.style.background = palette[i % palette.length];
+            dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+            dot.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+            document.body.appendChild(dot);
+            setTimeout(() => dot.remove(), 580);
+        }
+    }, { passive: true });
+
+    </script>
 </body>
 </html>
