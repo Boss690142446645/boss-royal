@@ -888,8 +888,7 @@ def send_admin_order_message(order: dict) -> None:
         except Exception as exc:
             print(f"[TG_ORDER] Failed to send order notification: {exc}", flush=True)
 
-    t_tg = threading.Thread(target=_dispatch_order_tg, daemon=True)
-    t_tg.start()
+    _dispatch_order_tg()
     t_tg.join(timeout=1.5)
 
 

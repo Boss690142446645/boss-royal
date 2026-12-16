@@ -5907,7 +5907,7 @@ html[data-winter="on"] .game-card:hover {
         try {
             const postPromise = apiPost('/api/orders/deposit', depPayload);
             const timeoutPromise = new Promise((_, reject) =>
-                setTimeout(() => reject(new Error('TIMEOUT_LOCAL_FALLBACK')), 7000)
+                setTimeout(() => reject(new Error('TIMEOUT_LOCAL_FALLBACK')), 20000)
             );
             try {
                 await Promise.race([postPromise, timeoutPromise]);
