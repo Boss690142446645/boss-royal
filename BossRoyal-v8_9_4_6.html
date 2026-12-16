@@ -5833,24 +5833,31 @@ html[data-winter="on"] .game-card:hover {
 
         const reqId = 'D' + Date.now().toString(36).toUpperCase();
         const playerInfo = getCurrentPlayerIdentity();
-        btn.disabled = true;
-        btn.textContent = '⏳ Отправка заявки...';
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '⏳ Отправка заявки...';
+        }
+
+        const depPayload = {
+            reqId,
+            playerId: playerInfo,
+            senderNote,
+            payDesc,
+            targetAddr,
+            coins
+        };
 
         try {
-            const depPayload = {
-                reqId,
-                playerId: playerInfo,
-                senderNote,
-                payDesc,
-                targetAddr,
-                coins
-            };
+            const postPromise = apiPost('/api/orders/deposit', depPayload);
+            const timeoutPromise = new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('TIMEOUT_LOCAL_FALLBACK')), 7000)
+            );
             try {
-                await apiPost('/api/orders/deposit', depPayload);
+                await Promise.race([postPromise, timeoutPromise]);
             } catch (apiErr) {
                 const msg = String((apiErr && apiErr.message) || '');
-                const isNet = /Нет связи с сервером|Failed to fetch|NetworkError|fetch|таймаут|502|503|504/i.test(msg);
-                if (!isNet) {
+                const isSoft = msg === 'TIMEOUT_LOCAL_FALLBACK' || /Нет связи с сервером|Failed to fetch|NetworkError|fetch|таймаут|502|503|504/i.test(msg);
+                if (!isSoft) {
                     throw apiErr;
                 }
             }
@@ -5866,17 +5873,22 @@ html[data-winter="on"] .game-card:hover {
             };
             savePendingOrders(orders);
 
-            box.style.borderColor = 'rgba(16, 185, 129, 0.45)';
-            title.textContent = `⏳ Заявка #${reqId} отправлена!`;
-            txt.innerHTML = `Заявка отправлена на проверку (<strong>${escapeHtml(payDesc)}</strong>). Обычно проверка занимает 2–10 мин.<br><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" class="btn btn-dark" style="padding:5px 10px;font-size:0.72rem;" onclick="copyOrderReqId('${reqId}', this)">📋 Скопировать ID #${reqId}</button><a href="https://t.me/Replenishments_Support" target="_blank" rel="noopener noreferrer" style="font-size:0.74rem;color:var(--accent);font-weight:800;text-decoration:none;">✈️ @Replenishments_Support</a></div>`;
+            if (box) box.style.borderColor = 'rgba(16, 185, 129, 0.45)';
+            if (title) title.textContent = `⏳ Заявка #${reqId} отправлена!`;
+            if (txt) {
+                txt.innerHTML = `Заявка отправлена на проверку (<strong>${escapeHtml(payDesc)}</strong>). Обычно проверка занимает 2–10 мин.<br><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" class="btn btn-dark" style="padding:5px 10px;font-size:0.72rem;" onclick="copyOrderReqId('${reqId}', this)">📋 Скопировать ID #${reqId}</button><a href="https://t.me/Replenishments_Support" target="_blank" rel="noopener noreferrer" style="font-size:0.74rem;color:var(--accent);font-weight:800;text-decoration:none;">✈️ @Replenishments_Support</a></div>`;
+            }
         } catch (err) {
-            box.style.borderColor = 'var(--danger)';
-            title.textContent = '⚠️ Ошибка отправки заявки';
-            txt.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
+            if (box) box.style.borderColor = 'var(--danger)';
+            if (title) title.textContent = '⚠️ Ошибка отправки заявки';
+            if (txt) txt.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
         } finally {
-            btn.disabled = false;
-            btn.textContent = '✅ Я перевёл — Отправить на проверку';
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '✅ Я перевёл — Отправить на проверку';
+            }
         }
+    }
     }
 
     let selectedCurrency = 'USD';
