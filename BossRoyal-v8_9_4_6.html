@@ -4973,31 +4973,58 @@ html[data-winter="on"] .game-card:hover {
         tryNext();
     }
 
-    function ensureAudio() {
-        if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
-        }
+    let _userAudioUnlocked = false;
+    function markUserAudioUnlocked() {
+        _userAudioUnlocked = true;
         if (audioCtx && audioCtx.state === 'suspended') {
             audioCtx.resume().catch(() => {});
         }
     }
+    ['pointerdown', 'keydown', 'click'].forEach(evName => {
+        document.addEventListener(evName, markUserAudioUnlocked, { passive: true });
+    });
+
+    function ensureAudio(requireGesture = true) {
+        if (requireGesture && !_userAudioUnlocked) return null;
+        if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            try {
+                audioCtx = new Ctx();
+            } catch {
+                return null;
+            }
+        }
+        if (!audioCtx) return null;
+        if (audioCtx.state === 'suspended') {
+            if (!requireGesture && !_userAudioUnlocked) return null;
+            try {
+                audioCtx.resume().catch(() => {});
+            } catch {
+                return null;
+            }
+        }
+        return audioCtx.state === 'running' ? audioCtx : null;
+    }
 
     function playTone(freq, dur = 0.08, type = 'sine', vol = 0.1) {
         if (!sfxEnabled) return;
-        ensureAudio();
-        if (!audioCtx) return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.value = freq;
-        const scaledVol = Math.max(0.0002, vol * (typeof sfxVolume === 'number' ? sfxVolume : 0.8));
-        gain.gain.setValueAtTime(scaledVol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        const _fastDur = Math.min(Number(dur) || 0.05, 0.06); osc.stop(audioCtx.currentTime + _fastDur);
+        const ctx = ensureAudio(true);
+        if (!ctx || ctx.state !== 'running') return;
+        try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            const scaledVol = Math.max(0.0002, vol * (typeof sfxVolume === 'number' ? sfxVolume : 0.8));
+            gain.gain.setValueAtTime(scaledVol, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            const _fastDur = Math.min(Number(dur) || 0.05, 0.06);
+            osc.stop(ctx.currentTime + _fastDur);
+        } catch {}
     }
 
     function playWinSound() {
