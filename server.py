@@ -988,8 +988,8 @@ def _apply_site_mode(st: dict, new_mode: str) -> str:
     return "🟢 <b>Сайт ВКЛЮЧЁН!</b>\nДоступ для всех игроков полностью открыт."
 
 
-def process_telegram_updates(st: dict) -> bool:
-    res = tg_api_call(
+def process_telegram_updates(st: dict, prefetched_res: dict | None = None) -> bool:
+    res = prefetched_res if prefetched_res is not None else tg_api_call(
         "getUpdates",
         {
             "offset": st.get("tgOffset", 0),
@@ -1236,24 +1236,18 @@ def _tg_polling_loop() -> None:
                 "getUpdates",
                 {
                     "offset": cur_offset,
-                    "timeout": 0,
+                    "timeout": 1,
                     "allowed_updates": ["callback_query", "message"],
                 },
             )
             if res and res.get("ok") and res.get("result"):
                 with _state_lock:
                     st = _load_state_unlocked()
-                    changed = False
-                    for upd in res.get("result", []):
-                        upd_id = upd.get("update_id", 0)
-                        if upd_id >= st.get("tgOffset", 0):
-                            st["tgOffset"] = upd_id + 1
-                            changed = True
-                    if changed:
+                    if process_telegram_updates(st, prefetched_res=res):
                         save_state(st)
         except Exception:
             pass
-        time.sleep(3.0)
+        time.sleep(0.35)
 
 
 def get_or_create_player(st: dict, player_id: str, nick: str | None = None, email: str | None = None) -> dict:
@@ -3345,8 +3339,6 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
     req_token = str((query_params.get("token") or [None])[0] or headers.get("X-Session-Token") or headers.get("x-session-token") or "").strip()
     with _state_lock:
         st = _load_state_unlocked()
-        if process_telegram_updates(st):
-            save_state(st)
 
         if path == "/api/games/crash/state":
             player_id = str((query_params.get("playerId") or ["Guest_anon"])[0]).strip()[:80]
