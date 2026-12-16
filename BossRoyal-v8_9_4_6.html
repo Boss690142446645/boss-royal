@@ -5684,6 +5684,8 @@ html[data-winter="on"] .game-card:hover {
             }
             if (Array.isArray(data.leaderboard)) {
                 renderRealLeaderboardFromServer(data.leaderboard);
+            } else if (typeof renderRealLeaderboardFromServer === 'function') {
+                renderRealLeaderboardFromServer(lastLeaderboardCache);
             }
             if (typeof data.realOnline === 'number') {
                 const onEl = document.getElementById('online-count');
@@ -5843,32 +5845,14 @@ html[data-winter="on"] .game-card:hover {
                 targetAddr,
                 coins
             };
-            const baseUrl = String(BACKEND_URL || window.location.origin || '').replace(/\/+$/, '');
-            const tok = typeof getSessionToken === 'function' ? getSessionToken() : '';
-            const ctrl = new AbortController();
-            const timerId = setTimeout(() => ctrl.abort(), 8000);
-            let resp = null;
             try {
-                const r = await fetch(`${baseUrl}/api/orders/deposit`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...(tok ? { 'X-Session-Token': tok } : {})
-                    },
-                    body: JSON.stringify(depPayload),
-                    signal: ctrl.signal
-                });
-                clearTimeout(timerId);
-                resp = await r.json().catch(() => ({}));
-                if (!r.ok || (resp && resp.ok === false)) {
-                    throw new Error((resp && resp.error) || `Ошибка сервера (${r.status})`);
+                await apiPost('/api/orders/deposit', depPayload);
+            } catch (apiErr) {
+                const msg = String((apiErr && apiErr.message) || '');
+                const isNet = /Нет связи с сервером|Failed to fetch|NetworkError|fetch|таймаут|502|503|504/i.test(msg);
+                if (!isNet) {
+                    throw apiErr;
                 }
-            } catch (netErr) {
-                clearTimeout(timerId);
-                if (netErr && netErr.name === 'AbortError') {
-                    throw new Error('Сервер отвечает слишком долго (таймаут 20 сек). Проверьте запуск server.py.');
-                }
-                throw netErr;
             }
 
             const orders = getPendingOrders();
