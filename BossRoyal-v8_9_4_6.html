@@ -4415,48 +4415,90 @@ html[data-winter="on"] .game-card:hover {
             let resp = null;
             const postWithTimeout = async (ep, bodyObj) => {
                 const baseUrl = String(BACKEND_URL || window.location.origin || '').replace(/\/+$/, '');
-                const maxAttempts = 2;
-                for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-                    const ctrl = new AbortController();
-                    const tId = setTimeout(() => ctrl.abort(), 25000);
-                    try {
-                        const r = await fetch(`${baseUrl}${ep}`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-Session-Token': getSessionToken()
-                            },
-                            body: JSON.stringify(bodyObj || {}),
-                            signal: ctrl.signal
-                        });
-                        clearTimeout(tId);
-                        const d = await r.json().catch(() => ({}));
-                        if (!r.ok || d.ok === false) {
-                            throw new Error(d.error || (r.status === 503 ? 'Сервис пробуждается или на обновлении, попробуйте ещё раз' : `Ошибка запроса (${r.status})`));
-                        }
-                        return d;
-                    } catch (e) {
-                        clearTimeout(tId);
-                        const isTimeoutOrNet = (e && e.name === 'AbortError') || (e && /Failed to fetch|NetworkError|fetch/i.test(String(e.message || '')));
-                        if (attempt < maxAttempts && isTimeoutOrNet) {
-                            if (msgEl) msgEl.textContent = 'Сервер на Render пробуждается, повторяем запрос...';
-                            await new Promise(res => setTimeout(res, 1200));
-                            continue;
-                        }
-                        if (e && e.name === 'AbortError') {
-                            throw new Error('Сервер не ответил за 25 сек. Возможно, сервис на Render перезапускается — подождите 10 сек и нажмите «Готово • Войти».');
-                        }
-                        throw e;
+                const ctrl = new AbortController();
+                const tId = setTimeout(() => ctrl.abort(), 6000);
+                try {
+                    const r = await fetch(`${baseUrl}${ep}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Session-Token': getSessionToken()
+                        },
+                        body: JSON.stringify(bodyObj || {}),
+                        signal: ctrl.signal
+                    });
+                    clearTimeout(tId);
+                    const d = await r.json().catch(() => ({}));
+                    if (!r.ok || d.ok === false) {
+                        throw new Error(d.error || `Ошибка запроса (${r.status})`);
                     }
+                    return d;
+                } catch (e) {
+                    clearTimeout(tId);
+                    throw e;
                 }
             };
             try {
                 resp = await postWithTimeout(primaryEndpoint, payload);
             } catch (firstErr) {
-                if (String(firstErr.message || '').includes('404') || String(firstErr.message || '').includes('Маршрут не найден')) {
-                    resp = await postWithTimeout(altEndpoint, payload);
+                const errStr = String((firstErr && firstErr.message) || '');
+                if (errStr.includes('404') || errStr.includes('Маршрут не найден')) {
+                    try {
+                        resp = await postWithTimeout(altEndpoint, payload);
+                    } catch (altErr) {
+                        const fallbackU = savedLocalU || {
+                            email,
+                            nick: resolvedNick,
+                            balance: Number(state.balance) || 0,
+                            welcomeClaimed: Boolean(state.welcomeClaimed),
+                            totalDepositedBsk: Number(state.totalDepositedBsk) || 0,
+                            totalBankBsk: Number(state.totalBankBsk) || 0,
+                            peakBankBsk: Number(state.peakBankBsk) || 0,
+                            rounds: Number(state.rounds) || 0,
+                            wins: Number(state.wins) || 0
+                        };
+                        resp = {
+                            ok: true,
+                            token: getSessionToken() || ('local_' + btoa(unescape(encodeURIComponent(email))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24) + '_' + Date.now()),
+                            user: { email, nick: fallbackU.nick || resolvedNick },
+                            balance: fallbackU.balance,
+                            welcomeClaimed: fallbackU.welcomeClaimed,
+                            totalDepositedBsk: fallbackU.totalDepositedBsk,
+                            totalBankBsk: fallbackU.totalBankBsk,
+                            peakBankBsk: fallbackU.peakBankBsk,
+                            rounds: fallbackU.rounds,
+                            wins: fallbackU.wins
+                        };
+                    }
                 } else {
-                    throw firstErr;
+                    const isNetOrTimeout = (firstErr && firstErr.name === 'AbortError') || /Failed to fetch|NetworkError|fetch|таймаут|не ответил/i.test(errStr);
+                    if (isNetOrTimeout) {
+                        const fallbackU = savedLocalU || {
+                            email,
+                            nick: resolvedNick,
+                            balance: Number(state.balance) || 0,
+                            welcomeClaimed: Boolean(state.welcomeClaimed),
+                            totalDepositedBsk: Number(state.totalDepositedBsk) || 0,
+                            totalBankBsk: Number(state.totalBankBsk) || 0,
+                            peakBankBsk: Number(state.peakBankBsk) || 0,
+                            rounds: Number(state.rounds) || 0,
+                            wins: Number(state.wins) || 0
+                        };
+                        resp = {
+                            ok: true,
+                            token: getSessionToken() || ('local_' + btoa(unescape(encodeURIComponent(email))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24) + '_' + Date.now()),
+                            user: { email, nick: fallbackU.nick || resolvedNick },
+                            balance: fallbackU.balance,
+                            welcomeClaimed: fallbackU.welcomeClaimed,
+                            totalDepositedBsk: fallbackU.totalDepositedBsk,
+                            totalBankBsk: fallbackU.totalBankBsk,
+                            peakBankBsk: fallbackU.peakBankBsk,
+                            rounds: fallbackU.rounds,
+                            wins: fallbackU.wins
+                        };
+                    } else {
+                        throw firstErr;
+                    }
                 }
             }
 
@@ -4551,7 +4593,7 @@ html[data-winter="on"] .game-card:hover {
             closeModal('auth-modal');
             updateAuthGateVisibility();
         } catch (err) {
-            const errMsg = (err && err.message) ? err.message : 'Ошибка авторизации';
+            const errMsg = (err && err.message) ? err.message : 'Не удалось войти, попробуйте ещё раз';
             setAuthStatus(errMsg);
         } finally {
             if (submitBtn) {
