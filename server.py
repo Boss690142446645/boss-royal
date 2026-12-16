@@ -889,7 +889,6 @@ def send_admin_order_message(order: dict) -> None:
             print(f"[TG_ORDER] Failed to send order notification: {exc}", flush=True)
 
     _dispatch_order_tg()
-    t_tg.join(timeout=1.5)
 
 
 def _format_stats_summary(st: dict) -> str:
@@ -2114,8 +2113,15 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                     save_state(st)
 
         if path == "/api/history/bet":
-            if not session_user:
-                return 401, {"ok": False, "error": "Требуется авторизация."}
+            pl_hist = get_or_create_player(st, player_id)
+            target_u = session_user
+            if not target_u and pl_hist.get("email") and pl_hist["email"] in st.get("users", {}):
+                target_u = st["users"][pl_hist["email"]]
+            if not target_u and "(" in player_id and player_id.endswith(")"):
+                m_em = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
+                if m_em in st.get("users", {}):
+                    target_u = st["users"][m_em]
+            holder = target_u if target_u is not None else pl_hist
             item = {
                 "game": str(body.get("game") or "Игра")[:40],
                 "stake": max(0, min(MAX_BALANCE, int(body.get("stake") or 0))),
@@ -2123,19 +2129,26 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "delta": max(-MAX_BALANCE, min(MAX_BALANCE, int(body.get("delta") or 0))),
                 "time": str(body.get("time") or "")[:12],
             }
-            hist = session_user.setdefault("betHistory", [])
+            hist = holder.setdefault("betHistory", [])
             if not isinstance(hist, list):
                 hist = []
-                session_user["betHistory"] = hist
+                holder["betHistory"] = hist
             hist.insert(0, item)
             del hist[50:]
             save_state(st)
             return 200, {"ok": True, "betHistory": hist[:50]}
 
         if path == "/api/history/clear":
-            if not session_user:
-                return 401, {"ok": False, "error": "Требуется авторизация."}
-            session_user["betHistory"] = []
+            pl_hist = get_or_create_player(st, player_id)
+            target_u = session_user
+            if not target_u and pl_hist.get("email") and pl_hist["email"] in st.get("users", {}):
+                target_u = st["users"][pl_hist["email"]]
+            if not target_u and "(" in player_id and player_id.endswith(")"):
+                m_em = player_id.rsplit("(", 1)[-1][:-1].strip().lower()
+                if m_em in st.get("users", {}):
+                    target_u = st["users"][m_em]
+            holder = target_u if target_u is not None else pl_hist
+            holder["betHistory"] = []
             save_state(st)
             return 200, {"ok": True, "betHistory": []}
 

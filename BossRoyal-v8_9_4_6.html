@@ -4174,6 +4174,13 @@ html[data-winter="on"] .game-card:hover {
         }
     }
 
+    if (!sessionStorage.getItem('br_tab_authed')) {
+        try {
+            localStorage.removeItem('br_current_user');
+            try { sessionStorage.removeItem('br_tab_authed'); } catch {}
+            localStorage.removeItem('br_session_token');
+        } catch {}
+    }
     let currentUserEmail = localStorage.getItem('br_current_user') || null;
     let state = {
         balance: 0,
@@ -4509,6 +4516,7 @@ html[data-winter="on"] .game-card:hover {
             }
             currentUserEmail = email;
             localStorage.setItem('br_current_user', email);
+            try { sessionStorage.setItem('br_tab_authed', '1'); } catch {}
             const normalizedUser = resp.user
                 ? {
                     email: (resp.user.email || email).toLowerCase(),
@@ -4662,6 +4670,7 @@ html[data-winter="on"] .game-card:hover {
                 currentUserEmail = useEmail;
                 try {
                     localStorage.setItem('br_current_user', useEmail);
+                    try { sessionStorage.setItem('br_tab_authed', '1'); } catch {}
                     if (!getSessionToken()) {
                         setSessionToken('br_sess_' + Date.now().toString(36));
                     }
