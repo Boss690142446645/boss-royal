@@ -5385,20 +5385,12 @@ html[data-winter="on"] .game-card:hover {
                 const recentLogin = (Date.now() - Number(window._brJustLoggedInAt || 0)) < 12000;
                 const activeTok = getSessionToken();
                 const prof = getSavedSessionProfile();
-                const keepEmail = currentUserEmail || (prof && prof.email) || localStorage.getItem('br_current_user') || '';
-                if (!window._brManualLogout && activeTok && (recentLogin || keepEmail)) {
-                    const cleanKeep = String(keepEmail).trim().toLowerCase();
-                    if (cleanKeep) {
-                        currentUserEmail = cleanKeep;
-                        localStorage.setItem('br_current_user', cleanKeep);
-                    }
-                    window._brServerAuthenticated = true;
-                    updateAuthUI({
-                        email: cleanKeep || (prof && prof.email) || '',
-                        nick: (prof && prof.nick) || (cleanKeep ? cleanKeep.split('@')[0] : 'Player')
-                    });
+                if (!window._brManualLogout && activeTok && recentLogin && (currentUserEmail || (prof && prof.email))) {
+                    const keepEmail = currentUserEmail || String(prof.email).toLowerCase();
+                    currentUserEmail = keepEmail;
+                    updateAuthUI({ email: keepEmail, nick: (prof && prof.nick) || keepEmail.split('@')[0] });
                     updateAuthGateVisibility();
-                } else if (window._brManualLogout) {
+                } else {
                     window._brServerAuthenticated = false;
                     currentUserEmail = null;
                     try {
