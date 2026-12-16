@@ -5256,7 +5256,21 @@ html[data-winter="on"] .game-card:hover {
         });
     });
 
-    const BACKEND_URL = localStorage.getItem('br_backend_url') || window.location.origin;
+    const BACKEND_URL = (function() {
+        const saved = (localStorage.getItem('br_backend_url') || '').trim();
+        const origin = window.location.origin || '';
+        if (!saved) return origin;
+        try {
+            const sUrl = new URL(saved, origin);
+            const oUrl = new URL(origin);
+            if (oUrl.hostname && sUrl.hostname !== oUrl.hostname && (oUrl.hostname.includes('onrender.com') || oUrl.hostname === '127.0.0.1' || oUrl.hostname === 'localhost')) {
+                return origin;
+            }
+            return saved;
+        } catch {
+            return origin;
+        }
+    })();
     const DEPOSIT_ADDR_USD = 'TV9UsJKyA7b8RJrrjG1VX8MELj3tbtVbSB';
     const DEPOSIT_ADDR_TON = 'UQBChA3OrFrCCAeSw7LZrFOKKH8VOFYfRMVmrJQIXlWJ2pC9';
 

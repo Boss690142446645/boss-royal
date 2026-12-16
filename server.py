@@ -678,7 +678,7 @@ def tg_api_call(method: str, payload: dict) -> dict | None:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=3) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
         return None
@@ -1200,12 +1200,29 @@ def _tg_polling_loop() -> None:
     while True:
         try:
             with _state_lock:
-                st = _load_state_unlocked()
-                if process_telegram_updates(st):
-                    save_state(st)
+                cur_offset = int(_load_state_unlocked().get("tgOffset", 0) or 0)
+            res = tg_api_call(
+                "getUpdates",
+                {
+                    "offset": cur_offset,
+                    "timeout": 0,
+                    "allowed_updates": ["callback_query", "message"],
+                },
+            )
+            if res and res.get("ok") and res.get("result"):
+                with _state_lock:
+                    st = _load_state_unlocked()
+                    changed = False
+                    for upd in res.get("result", []):
+                        upd_id = upd.get("update_id", 0)
+                        if upd_id >= st.get("tgOffset", 0):
+                            st["tgOffset"] = upd_id + 1
+                            changed = True
+                    if changed:
+                        save_state(st)
         except Exception:
             pass
-        time.sleep(2.5)
+        time.sleep(3.0)
 
 
 def get_or_create_player(st: dict, player_id: str, nick: str | None = None, email: str | None = None) -> dict:
@@ -1739,8 +1756,6 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
     req_token = str(body.get("token") or headers.get("X-Session-Token") or headers.get("x-session-token") or "").strip()
     with _state_lock:
         st = _load_state_unlocked()
-        if process_telegram_updates(st):
-            save_state(st)
 
         site_mode = st.get("siteMode", "open")
         site_notice = st.get("siteNotice", "")
