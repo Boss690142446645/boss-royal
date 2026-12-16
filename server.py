@@ -79,8 +79,8 @@ FAVICON_FILE = BASE_DIR / "favicon.png"
 HOST = os.environ.get("BR_HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT") or os.environ.get("BR_PORT") or "8080")
 
-TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
-TG_ADMIN_ID = str(os.environ.get("TG_ADMIN_ID", "")).strip()
+TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip().strip('"').strip("'")
+TG_ADMIN_ID = str(os.environ.get("TG_ADMIN_ID", "")).strip().strip('"').strip("'")
 
 if not TG_BOT_TOKEN or not TG_ADMIN_ID:
     raise RuntimeError(
@@ -811,50 +811,82 @@ def send_control_dashboard(chat_id: str | int, st: dict, ensure_reply_kb: bool =
 
 
 def send_admin_order_message(order: dict) -> None:
-    req_id = order["reqId"]
-    if order["type"] == "deposit":
+    import html as _html_mod
+    req_id = _html_mod.escape(str(order.get("reqId") or ""))
+    raw_req_id = str(order.get("reqId") or "")
+    if order.get("type") == "deposit":
         text = (
             f"💰 <b>НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{req_id}</b>\n\n"
-            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
-            f"💬 <b>Контакт / TG:</b> {order['senderNote']}\n"
-            f"💵 <b>Оплата:</b> {order['payDesc']}\n"
-            f"📍 <b>Реквизит:</b> <code>{order['targetAddr']}</code>\n"
-            f"🪙 <b>Начислить:</b> <b>{order['coins']} BSK</b>"
+            f"👤 <b>Игрок:</b> <code>{_html_mod.escape(str(order.get('playerId') or ''))}</code>\n"
+            f"💬 <b>Контакт / TG:</b> {_html_mod.escape(str(order.get('senderNote') or ''))}\n"
+            f"💵 <b>Оплата:</b> {_html_mod.escape(str(order.get('payDesc') or ''))}\n"
+            f"📍 <b>Реквизит:</b> <code>{_html_mod.escape(str(order.get('targetAddr') or ''))}</code>\n"
+            f"🪙 <b>Начислить:</b> <b>{_html_mod.escape(str(order.get('coins') or 0))} BSK</b>"
         )
-        approve_cb = f"dep_ok:{req_id}"
-        reject_cb = f"dep_no:{req_id}"
+        plain_text = (
+            f"💰 НОВАЯ ЗАЯВКА НА ПОПОЛНЕНИЕ #{raw_req_id}\n\n"
+            f"👤 Игрок: {order.get('playerId')}\n"
+            f"💬 Контакт / TG: {order.get('senderNote')}\n"
+            f"💵 Оплата: {order.get('payDesc')}\n"
+            f"📍 Реквизит: {order.get('targetAddr')}\n"
+            f"🪙 Начислить: {order.get('coins')} BSK"
+        )
+        approve_cb = f"dep_ok:{raw_req_id}"
+        reject_cb = f"dep_no:{raw_req_id}"
     else:
         text = (
             f"📤 <b>ЗАЯВКА НА ВЫВОД СРЕДСТВ #{req_id}</b>\n\n"
-            f"👤 <b>Игрок:</b> <code>{order['playerId']}</code>\n"
-            f"🪙 <b>Списано:</b> <b>{order['coins']} BSK</b>\n"
-            f"💸 <b>К выплате (после 5%):</b> <b>{order['payoutStr']}</b>\n"
-            f"👛 <b>Кошелёк / Сеть:</b> {order['network']}\n"
-            f"📍 <b>Адрес:</b> <code>{order['address']}</code>"
+            f"👤 <b>Игрок:</b> <code>{_html_mod.escape(str(order.get('playerId') or ''))}</code>\n"
+            f"🪙 <b>Списано:</b> <b>{_html_mod.escape(str(order.get('coins') or 0))} BSK</b>\n"
+            f"💸 <b>К выплате (после 5%):</b> <b>{_html_mod.escape(str(order.get('payoutStr') or ''))}</b>\n"
+            f"👛 <b>Кошелёк / Сеть:</b> {_html_mod.escape(str(order.get('network') or ''))}\n"
+            f"📍 <b>Адрес:</b> <code>{_html_mod.escape(str(order.get('address') or ''))}</code>"
         )
-        approve_cb = f"wd_ok:{req_id}"
-        reject_cb = f"wd_no:{req_id}"
+        plain_text = (
+            f"📤 ЗАЯВКА НА ВЫВОД СРЕДСТВ #{raw_req_id}\n\n"
+            f"👤 Игрок: {order.get('playerId')}\n"
+            f"🪙 Списано: {order.get('coins')} BSK\n"
+            f"💸 К выплате (после 5%): {order.get('payoutStr')}\n"
+            f"👛 Кошелёк / Сеть: {order.get('network')}\n"
+            f"📍 Адрес: {order.get('address')}"
+        )
+        approve_cb = f"wd_ok:{raw_req_id}"
+        reject_cb = f"wd_no:{raw_req_id}"
+
+    markup = {
+        "inline_keyboard": [
+            [
+                {"text": "✅ Подтвердить", "callback_data": approve_cb},
+                {"text": "❌ Отклонить", "callback_data": reject_cb},
+            ]
+        ]
+    }
 
     def _dispatch_order_tg() -> None:
         try:
-            tg_api_call(
+            if not TG_BOT_TOKEN or not TG_ADMIN_ID:
+                print("[TG_ORDER] Missing TG_BOT_TOKEN or TG_ADMIN_ID", flush=True)
+                return
+            res = tg_api_call(
                 "sendMessage",
                 {
                     "chat_id": TG_ADMIN_ID,
                     "text": text,
                     "parse_mode": "HTML",
-                    "reply_markup": {
-                        "inline_keyboard": [
-                            [
-                                {"text": "✅ Подтвердить", "callback_data": approve_cb},
-                                {"text": "❌ Отклонить", "callback_data": reject_cb},
-                            ]
-                        ]
-                    },
+                    "reply_markup": markup,
                 },
             )
-        except Exception:
-            pass
+            if not res or not res.get("ok"):
+                tg_api_call(
+                    "sendMessage",
+                    {
+                        "chat_id": TG_ADMIN_ID,
+                        "text": plain_text,
+                        "reply_markup": markup,
+                    },
+                )
+        except Exception as exc:
+            print(f"[TG_ORDER] Failed to send order notification: {exc}", flush=True)
 
     t_tg = threading.Thread(target=_dispatch_order_tg, daemon=True)
     t_tg.start()
@@ -2192,7 +2224,7 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
             pay_desc = str(body.get("payDesc") or "").strip()[:120]
             sender_note = str(body.get("senderNote") or "Не указан").strip()[:80]
             target_addr = str(body.get("targetAddr") or "").strip()[:100]
-            if not req_id or coins <= 0 or coins > 500_000:
+            if not req_id or coins <= 0 or coins > MAX_BALANCE:
                 return 400, {"ok": False, "error": "Некорректные данные заявки на пополнение."}
             if len(sender_note) < 2 or sender_note == "Не указан":
                 return 400, {"ok": False, "error": "Укажите ваш ник или @username для идентификации платежа."}
