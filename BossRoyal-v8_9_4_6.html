@@ -3925,7 +3925,7 @@ html[data-winter="on"] .game-card:hover {
                 <div class="lvl-bar-bg">
                     <div class="lvl-bar-fill" id="st-lvl-bar"></div>
                 </div>
-                <div style="font-size: 0.72rem; color: var(--text-muted);">Каждые 500 BSK пополнений повышают уровень аккаунта.</div>
+                <div style="font-size: 0.72rem; color: var(--text-muted);">Уровень растёт за прогресс банка и пополнений (шаг 500 / 1 000 / 5 000 BSK).</div>
             </div>
 
             <div class="info-list" style="margin-bottom: 14px;">
@@ -4178,6 +4178,12 @@ html[data-winter="on"] .game-card:hover {
         try {
             localStorage.removeItem('br_current_user');
             try { sessionStorage.removeItem('br_tab_authed'); } catch {}
+            localStorage.removeItem('br_session_token');
+        } catch {}
+    }
+    if (!sessionStorage.getItem('br_tab_authed')) {
+        try {
+            localStorage.removeItem('br_current_user');
             localStorage.removeItem('br_session_token');
         } catch {}
     }
@@ -6327,24 +6333,47 @@ html[data-winter="on"] .game-card:hover {
             const roundsNow = Math.max(0, Math.floor(Number(state.rounds) || 0));
             const achs = [
                 {
+                    id: 'rounds10',
+                    reward: 250,
                     title: '🎯 Новичок азарта',
-                    desc: 'Сыграть 10 раундов в любых играх',
+                    desc: 'Сыграть 10 раундов в любых играх • Награда: +250 BSK',
                     done: roundsNow >= 10,
                     prog: `${Math.min(10, roundsNow)}/10`
                 },
                 {
+                    id: 'crash5x',
+                    reward: 500,
                     title: '🚀 Охотник за иксами',
-                    desc: 'Забрать выигрыш с x5.00+ в Royal Crash',
+                    desc: 'Забрать выигрыш с x5.00+ в Royal Crash • Награда: +500 BSK',
                     done: hasCrash5x,
                     prog: hasCrash5x ? 'Выполнено' : 'x5.00+'
                 },
                 {
+                    id: 'cases3',
+                    reward: 350,
                     title: '🎁 Коллекционер кейсов',
-                    desc: 'Открыть 3 кейса в разделе Кейсы',
+                    desc: 'Открыть 3 кейса в разделе Кейсы • Награда: +350 BSK',
                     done: caseOpens >= 3,
                     prog: `${Math.min(3, caseOpens)}/3`
                 }
             ];
+            try {
+                const scopeKey = currentUserEmail ? ('br_ach_claimed_' + String(currentUserEmail).toLowerCase()) : 'br_ach_claimed_guest';
+                const claimedSet = new Set(JSON.parse(localStorage.getItem(scopeKey) || '[]'));
+                let bonusGranted = 0;
+                achs.forEach(a => {
+                    if (a.done && !claimedSet.has(a.id)) {
+                        claimedSet.add(a.id);
+                        bonusGranted += Number(a.reward) || 0;
+                    }
+                });
+                if (bonusGranted > 0) {
+                    localStorage.setItem(scopeKey, JSON.stringify([...claimedSet]));
+                    state.balance = Math.min(MAX_CLIENT_BALANCE, (Number(state.balance) || 0) + bonusGranted);
+                    state.totalBankBsk = Math.max(Number(state.totalBankBsk) || 0, (Number(state.totalDepositedBsk) || 0) + state.balance);
+                    saveUserState();
+                }
+            } catch {}
             achEl.innerHTML = achs.map(a => `
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(15,23,42,0.7);border:1px solid ${a.done ? 'rgba(34,197,94,0.45)' : 'rgba(148,163,184,0.16)'};">
                     <div>
