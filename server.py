@@ -832,22 +832,30 @@ def send_admin_order_message(order: dict) -> None:
         approve_cb = f"wd_ok:{req_id}"
         reject_cb = f"wd_no:{req_id}"
 
-    tg_api_call(
-        "sendMessage",
-        {
-            "chat_id": TG_ADMIN_ID,
-            "text": text,
-            "parse_mode": "HTML",
-            "reply_markup": {
-                "inline_keyboard": [
-                    [
-                        {"text": "✅ Подтвердить", "callback_data": approve_cb},
-                        {"text": "❌ Отклонить", "callback_data": reject_cb},
-                    ]
-                ]
-            },
-        },
-    )
+    def _dispatch_order_tg() -> None:
+        try:
+            tg_api_call(
+                "sendMessage",
+                {
+                    "chat_id": TG_ADMIN_ID,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "reply_markup": {
+                        "inline_keyboard": [
+                            [
+                                {"text": "✅ Подтвердить", "callback_data": approve_cb},
+                                {"text": "❌ Отклонить", "callback_data": reject_cb},
+                            ]
+                        ]
+                    },
+                },
+            )
+        except Exception:
+            pass
+
+    t_tg = threading.Thread(target=_dispatch_order_tg, daemon=True)
+    t_tg.start()
+    t_tg.join(timeout=1.5)
 
 
 def _format_stats_summary(st: dict) -> str:
@@ -1594,7 +1602,8 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
             total_bank,
         )
         wins_cnt = max(0, int(rec.get("wins", 0) or 0), int(u_obj.get("wins", 0) or 0) if isinstance(u_obj, dict) else 0)
-        if bal == 0 and rounds == 0 and dep == 0 and total_bank == 0:
+        has_real_identity = bool(clean_n and not clean_n.lower().startswith("guest_")) or bool(em)
+        if not has_real_identity and bal == 0 and rounds == 0 and dep == 0 and total_bank == 0:
             return
         dedup_key = f"nick:{clean_n.lower()}" if clean_n else (f"email:{em}" if em else "unknown")
         prev = merged_by_key.get(dedup_key)
@@ -1626,6 +1635,9 @@ def build_real_leaderboard(st: dict, limit: int = 10) -> list[dict]:
             _upsert_entry(p.get("nick"), p.get("email"), p)
 
     items = list(merged_by_key.values())
+    for it in merged_by_key.values():
+        if it["totalBank"] == 0:
+            it["totalBank"] = max(it["balance"], it["deposited"], it["peakBank"])
     items.sort(key=lambda x: (x["totalBank"], x["balance"], x["level"], x["rounds"]), reverse=True)
     return items[:limit]
 

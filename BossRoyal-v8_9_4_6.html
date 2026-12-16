@@ -5724,14 +5724,41 @@ html[data-winter="on"] .game-card:hover {
         btn.textContent = '⏳ Отправка заявки...';
 
         try {
-            await apiPost('/api/orders/deposit', {
+            const depPayload = {
                 reqId,
                 playerId: playerInfo,
                 senderNote,
                 payDesc,
                 targetAddr,
                 coins
-            });
+            };
+            const baseUrl = String(BACKEND_URL || window.location.origin || '').replace(/\/+$/, '');
+            const tok = typeof getSessionToken === 'function' ? getSessionToken() : '';
+            const ctrl = new AbortController();
+            const timerId = setTimeout(() => ctrl.abort(), 8000);
+            let resp = null;
+            try {
+                const r = await fetch(`${baseUrl}/api/orders/deposit`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(tok ? { 'X-Session-Token': tok } : {})
+                    },
+                    body: JSON.stringify(depPayload),
+                    signal: ctrl.signal
+                });
+                clearTimeout(timerId);
+                resp = await r.json().catch(() => ({}));
+                if (!r.ok || (resp && resp.ok === false)) {
+                    throw new Error((resp && resp.error) || `Ошибка сервера (${r.status})`);
+                }
+            } catch (netErr) {
+                clearTimeout(timerId);
+                if (netErr && netErr.name === 'AbortError') {
+                    throw new Error('Сервер отвечает слишком долго (таймаут 8 сек). Проверьте запуск server.py.');
+                }
+                throw netErr;
+            }
 
             const orders = getPendingOrders();
             orders[reqId] = {
@@ -8078,9 +8105,63 @@ html[data-winter="on"] .game-card:hover {
                 });
             }
         });
+        const activeNickLabel = sanitizePublicNick(
+            document.getElementById('prof-nick')?.textContent ||
+            (typeof getSavedSessionProfile === 'function' && getSavedSessionProfile()?.nick) ||
+            (currentUserEmail ? currentUserEmail.split('@')[0] : '')
+        );
+        const activeBal = Math.max(0, Math.floor(Number(state.balance) || 0));
+        const activeDep = Math.max(0, Math.floor(Number(state.totalDepositedBsk) || 0));
+        const activeBank = Math.max(
+            activeBal + activeDep,
+            Number(state.totalBankBsk) || 0,
+            typeof getEffectiveBankForLevel === 'function' ? Number(getEffectiveBankForLevel()) || 0 : 0
+        );
+        const activeRounds = Math.max(0, Math.floor(Number(state.rounds) || 0));
+        const activeWins = Math.max(0, Math.floor(Number(state.wins) || 0));
+
+        if (activeNickLabel && !activeNickLabel.toLowerCase().startsWith('guest_')) {
+            const selfKey = activeNickLabel.toLowerCase();
+            const existingSelf = dedupMap.get(selfKey);
+            const selfLvl = typeof getLevelProgressInfo === 'function'
+                ? getLevelProgressInfo(activeBank).lvl
+                : 1;
+            if (!existingSelf) {
+                dedupMap.set(selfKey, {
+                    nick: activeNickLabel,
+                    balance: activeBal,
+                    deposited: activeDep,
+                    totalBank: activeBank,
+                    peakBank: activeBank,
+                    level: selfLvl,
+                    rounds: activeRounds,
+                    wins: activeWins
+                });
+            } else {
+                dedupMap.set(selfKey, {
+                    ...existingSelf,
+                    nick: existingSelf.nick || activeNickLabel,
+                    balance: Math.max(Number(existingSelf.balance) || 0, activeBal),
+                    deposited: Math.max(Number(existingSelf.deposited) || 0, activeDep),
+                    totalBank: Math.max(Number(existingSelf.totalBank) || 0, activeBank),
+                    peakBank: Math.max(Number(existingSelf.peakBank) || 0, activeBank),
+                    level: Math.max(Number(existingSelf.level) || 1, selfLvl),
+                    rounds: Math.max(Number(existingSelf.rounds) || 0, activeRounds),
+                    wins: Math.max(Number(existingSelf.wins) || 0, activeWins)
+                });
+            }
+        }
+
         const cleanRows = Array.from(dedupMap.values())
-            .filter(r => (Number(r.totalBank) || 0) > 0 || (Number(r.balance) || 0) > 0 || (Number(r.rounds) || 0) > 0)
+            .filter(r => r && r.nick && !String(r.nick).toLowerCase().startsWith('guest_'))
             .sort((a, b) => (Number(b.totalBank) || 0) - (Number(a.totalBank) || 0) || (Number(b.balance) || 0) - (Number(a.balance) || 0));
+
+        if (!cleanRows.length) {
+            const emptyHtml = `<div style="font-size:0.72rem;color:var(--text-muted);padding:6px 2px;">Пока нет реальных игроков в топе</div>`;
+            if (sideBox) sideBox.innerHTML = emptyHtml;
+            if (modBox) modBox.innerHTML = emptyHtml;
+            return;
+        }
 
         const medals = ['🥇', '🥈', '🥉'];
         const curNickClean = sanitizePublicNick(
