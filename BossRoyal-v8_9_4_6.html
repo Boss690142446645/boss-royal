@@ -4401,11 +4401,39 @@ html[data-winter="on"] .game-card:hover {
             };
 
             let resp = null;
+            const postWithTimeout = async (ep, bodyObj) => {
+                const baseUrl = String(BACKEND_URL || window.location.origin || '').replace(/\/+$/, '');
+                const ctrl = new AbortController();
+                const tId = setTimeout(() => ctrl.abort(), 8000);
+                try {
+                    const r = await fetch(`${baseUrl}${ep}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Session-Token': getSessionToken()
+                        },
+                        body: JSON.stringify(bodyObj || {}),
+                        signal: ctrl.signal
+                    });
+                    clearTimeout(tId);
+                    const d = await r.json().catch(() => ({}));
+                    if (!r.ok || d.ok === false) {
+                        throw new Error(d.error || (r.status === 503 ? 'Сайт временно на тех. работах или обновлении' : `Ошибка запроса (${r.status})`));
+                    }
+                    return d;
+                } catch (e) {
+                    clearTimeout(tId);
+                    if (e && e.name === 'AbortError') {
+                        throw new Error('Сервер отвечает слишком долго (таймаут 8 сек). Проверьте запуск server.py.');
+                    }
+                    throw e;
+                }
+            };
             try {
-                resp = await apiPost(primaryEndpoint, payload);
+                resp = await postWithTimeout(primaryEndpoint, payload);
             } catch (firstErr) {
                 if (String(firstErr.message || '').includes('404') || String(firstErr.message || '').includes('Маршрут не найден')) {
-                    resp = await apiPost(altEndpoint, payload);
+                    resp = await postWithTimeout(altEndpoint, payload);
                 } else {
                     throw firstErr;
                 }
@@ -5162,6 +5190,9 @@ html[data-winter="on"] .game-card:hover {
             if (users[currentUserEmail]) updateAuthUI(users[currentUserEmail]);
         }
         renderVaultStage();
+            if (typeof renderRealLeaderboardFromServer === 'function') {
+            renderRealLeaderboardFromServer(lastLeaderboardCache);
+        }
     }
 
     function switchLobbyCategory(cat) {
@@ -8453,6 +8484,9 @@ html[data-winter="on"] .game-card:hover {
     initDatabase(() => {
         loadUserState();
         window._brServerAuthenticated = Boolean(getSessionToken() && currentUserEmail && !window._brManualLogout);
+        if (typeof renderRealLeaderboardFromServer === 'function') {
+            renderRealLeaderboardFromServer(lastLeaderboardCache);
+        }
         updateAuthGateVisibility();
         loadPrefs();
         applyWinterVibeState();
