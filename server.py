@@ -140,6 +140,161 @@ _active_bj: dict[str, dict] = {}
 _active_mines: dict[str, dict] = {}
 _active_crash: dict[str, dict] = {}
 
+CRASH_BETTING_SECONDS = 30.0
+CRASH_DISPLAY_SECONDS = 3.5
+
+
+def _generate_live_crash_point() -> float:
+    r = random.random()
+    if r < 0.03:
+        return 1.00
+    val = 0.99 / max(1e-6, (1.0 - r))
+    return round(min(max(1.01, val), 50.00), 2)
+
+
+def _calc_live_multiplier(elapsed_sec: float) -> float:
+    return round(1.00 + (max(0.0, elapsed_sec) ** 1.45) * 0.28, 2)
+
+
+def _ensure_crash_cycle(st: dict) -> tuple[dict, bool]:
+    changed = False
+    live = st.get("liveCrash")
+    now = _now()
+
+    if not isinstance(live, dict) or not live.get("phase"):
+        live = {
+            "roundId": int(st.get("crashRoundCounter") or 1),
+            "phase": "betting",
+            "phaseStartedAt": now,
+            "multiplier": 1.00,
+            "crashPoint": _generate_live_crash_point(),
+            "bets": {},
+            "history": list(st.get("crashHistory") or []),
+        }
+        st["liveCrash"] = live
+        st["crashRoundCounter"] = live["roundId"]
+        changed = True
+
+    phase = live.get("phase")
+    started = float(live.get("phaseStartedAt") or now)
+    elapsed = max(0.0, now - started)
+
+    if phase == "betting":
+        live["multiplier"] = 1.00
+        if elapsed >= CRASH_BETTING_SECONDS:
+            live["phase"] = "flying"
+            live["phaseStartedAt"] = now
+            live["multiplier"] = 1.00
+            changed = True
+
+    elif phase == "flying":
+        crash_pt = float(live.get("crashPoint") or 1.01)
+        next_mult = _calc_live_multiplier(elapsed)
+
+        for uid, b in list((live.get("bets") or {}).items()):
+            if not isinstance(b, dict) or b.get("cashedOut"):
+                continue
+            auto_m = float(b.get("autoMult") or 0.0)
+            if auto_m >= 1.05 and next_mult >= auto_m and auto_m < crash_pt:
+                stake = int(b.get("bet") or 0)
+                payout = int(math.floor(stake * auto_m))
+                b["cashedOut"] = True
+                b["cashoutMult"] = round(auto_m, 2)
+                b["payout"] = payout
+
+                pl = (st.get("players") or {}).get(uid)
+                if isinstance(pl, dict):
+                    pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+                    pl["wins"] = int(pl.get("wins", 0)) + 1
+                    if pl.get("email") and pl["email"] in st.get("users", {}):
+                        st["users"][pl["email"]]["balance"] = pl["balance"]
+                        st["users"][pl["email"]]["wins"] = pl["wins"]
+                    _push_live_event(
+                        st,
+                        pl.get("nick") or b.get("nick") or "Player",
+                        "Crash",
+                        f"автовывод +{payout} BSK на {auto_m:.2f}x в Royal Crash",
+                        payout,
+                    )
+                changed = True
+
+        if next_mult >= crash_pt:
+            live["phase"] = "crashed"
+            live["phaseStartedAt"] = now
+            live["multiplier"] = crash_pt
+            hist = list(live.get("history") or [])
+            hist.insert(0, {
+                "roundId": live.get("roundId"),
+                "crashPoint": crash_pt,
+                "ts": int(now),
+            })
+            live["history"] = hist[:20]
+            st["crashHistory"] = live["history"]
+            changed = True
+        else:
+            if next_mult != live.get("multiplier"):
+                live["multiplier"] = next_mult
+                changed = True
+
+    elif phase == "crashed":
+        live["multiplier"] = float(live.get("crashPoint") or live.get("multiplier") or 1.00)
+        if elapsed >= CRASH_DISPLAY_SECONDS:
+            next_round = int(live.get("roundId") or 1) + 1
+            st["crashRoundCounter"] = next_round
+            st["liveCrash"] = {
+                "roundId": next_round,
+                "phase": "betting",
+                "phaseStartedAt": now,
+                "multiplier": 1.00,
+                "crashPoint": _generate_live_crash_point(),
+                "bets": {},
+                "history": list(live.get("history") or [])[:20],
+            }
+            live = st["liveCrash"]
+            changed = True
+
+    return live, changed
+
+
+def _build_crash_snapshot(st: dict, player_id: str | None = None) -> dict:
+    live, _ = _ensure_crash_cycle(st)
+    now = _now()
+    phase = live.get("phase")
+    started = float(live.get("phaseStartedAt") or now)
+    elapsed = max(0.0, now - started)
+
+    remaining = max(0.0, round(CRASH_BETTING_SECONDS - elapsed, 2)) if phase == "betting" else 0.0
+    mult = float(live.get("multiplier") or 1.00)
+    if phase == "flying":
+        mult = min(_calc_live_multiplier(elapsed), float(live.get("crashPoint") or 50.0))
+
+    bets_dict = live.get("bets") or {}
+    my_bet = bets_dict.get(player_id) if player_id else None
+    public_bets = [
+        {
+            "nick": b.get("nick", "Player"),
+            "bet": int(b.get("bet", 0)),
+            "autoMult": float(b.get("autoMult") or 0.0),
+            "cashedOut": bool(b.get("cashedOut")),
+            "cashoutMult": b.get("cashoutMult"),
+            "payout": int(b.get("payout") or 0),
+        }
+        for b in bets_dict.values()
+        if isinstance(b, dict)
+    ]
+
+    return {
+        "roundId": int(live.get("roundId") or 1),
+        "phase": phase,
+        "bettingSecondsTotal": CRASH_BETTING_SECONDS,
+        "bettingRemaining": remaining,
+        "multiplier": round(mult, 2),
+        "crashPoint": float(live.get("crashPoint")) if phase == "crashed" else None,
+        "myBet": my_bet,
+        "bets": public_bets,
+        "history": list(live.get("history") or [])[:20],
+    }
+
 
 def _now() -> float:
     return time.time()
@@ -2315,6 +2470,85 @@ def _handle_api_post_inner(path: str, body: dict, headers: dict | None = None) -
                 "balance": pl["balance"],
             }
 
+        if path == "/api/games/crash/bet":
+            live, changed = _ensure_crash_cycle(st)
+            if live.get("phase") != "betting":
+                if changed:
+                    save_state(st)
+                return 400, {"ok": False, "error": "Приём ставок закрыт — дождитесь нового 30-секундного цикла.", "crash": _build_crash_snapshot(st, player_id)}
+
+            bets_map = live.setdefault("bets", {})
+            if player_id in bets_map:
+                if changed:
+                    save_state(st)
+                return 400, {"ok": False, "error": "Ставка в этом раунде уже принята.", "crash": _build_crash_snapshot(st, player_id)}
+
+            bet = int(body.get("bet") or 0)
+            auto_mult = float(body.get("autoMult") or 0.0)
+            if bet <= 0 or bet > MAX_BALANCE:
+                return 400, {"ok": False, "error": "Некорректная ставка."}
+            if int(pl.get("balance", 0)) < bet:
+                return 400, {"ok": False, "error": "Недостаточно BSK для ставки."}
+
+            pl["balance"] = int(pl.get("balance", 0)) - bet
+            pl["rounds"] = int(pl.get("rounds", 0)) + 1
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                st["users"][pl["email"]]["balance"] = pl["balance"]
+                st["users"][pl["email"]]["rounds"] = pl["rounds"]
+
+            bets_map[player_id] = {
+                "nick": pl.get("nick") or "Player",
+                "bet": bet,
+                "autoMult": round(auto_mult, 2) if auto_mult >= 1.05 else 0.0,
+                "cashedOut": False,
+                "cashoutMult": None,
+                "payout": 0,
+            }
+            save_state(st)
+            return 200, {"ok": True, "balance": pl["balance"], "crash": _build_crash_snapshot(st, player_id)}
+
+        if path == "/api/games/crash/cashout":
+            live, changed = _ensure_crash_cycle(st)
+            if live.get("phase") != "flying":
+                if changed:
+                    save_state(st)
+                return 400, {"ok": False, "error": "Забрать выигрыш можно только во время полёта ракеты.", "crash": _build_crash_snapshot(st, player_id)}
+
+            bets_map = live.setdefault("bets", {})
+            b = bets_map.get(player_id)
+            if not isinstance(b, dict) or b.get("cashedOut"):
+                if changed:
+                    save_state(st)
+                return 400, {"ok": False, "error": "У вас нет активной ставки в текущем раунде.", "crash": _build_crash_snapshot(st, player_id)}
+
+            snap_now = _build_crash_snapshot(st, player_id)
+            used_mult = max(1.01, round(float(snap_now.get("multiplier") or 1.01), 2))
+            auto_m = float(b.get("autoMult") or 0.0)
+            if auto_m >= 1.05 and auto_m < used_mult:
+                used_mult = round(auto_m, 2)
+
+            payout = int(math.floor(int(b.get("bet") or 0) * used_mult))
+            b["cashedOut"] = True
+            b["cashoutMult"] = used_mult
+            b["payout"] = payout
+
+            pl["balance"] = min(MAX_BALANCE, int(pl.get("balance", 0)) + payout)
+            pl["wins"] = int(pl.get("wins", 0)) + 1
+            if pl.get("email") and pl["email"] in st.get("users", {}):
+                u = st["users"][pl["email"]]
+                u["balance"] = pl["balance"]
+                u["wins"] = pl["wins"]
+
+            _push_live_event(st, pl.get("nick"), "Crash", f"забрал +{payout} BSK на {used_mult:.2f}x в Royal Crash", payout)
+            save_state(st)
+            return 200, {
+                "ok": True,
+                "mult": used_mult,
+                "payout": payout,
+                "balance": pl["balance"],
+                "crash": _build_crash_snapshot(st, player_id),
+            }
+
         if path == "/api/games/cases/open":
             case_id = str(body.get("caseId") or "mythic").strip().lower()
             c_def = CASES_SERVER_DEFS.get(case_id) or CASES_SERVER_DEFS["mythic"]
@@ -2819,6 +3053,15 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
         if process_telegram_updates(st):
             save_state(st)
 
+        if path == "/api/games/crash/state":
+            player_id = str((query_params.get("playerId") or ["Guest_anon"])[0]).strip()[:80]
+            session_user = _resolve_session_user(st, req_token)
+            if session_user and (not player_id or player_id.startswith("Guest_")):
+                player_id = f"{session_user['nick']} ({session_user['email']})"
+            snap = _build_crash_snapshot(st, player_id)
+            save_state(st)
+            return 200, {"ok": True, "crash": snap}
+
         if path == "/api/sync":
             player_id = str((query_params.get("playerId") or ["Guest_anon"])[0]).strip()[:80]
             session_user = _resolve_session_user(st, req_token)
@@ -2864,6 +3107,7 @@ def handle_api_get(path: str, query_params: dict, headers: dict | None = None) -
                 "realOnline": max(1, real_online),
                 "siteMode": st.get("siteMode", "open"),
                 "siteNotice": st.get("siteNotice", ""),
+                "crash": _build_crash_snapshot(st, player_id),
             }
 
         return 404, {"ok": False, "error": "Неизвестный GET-маршрут."}

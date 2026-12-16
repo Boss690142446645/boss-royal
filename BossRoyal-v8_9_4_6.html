@@ -6871,9 +6871,12 @@ html[data-winter="on"] .game-card:hover {
         }
     }
 
-    // --- 4. ROYAL CRASH ---
-    let crashRunning = false, crashMult = 1.0, crashTimer = null, crashTarget = 1.0, crashStake = 0, crashSettling = false;
-
+    // --- 4. ROYAL CRASH (ЕДИНЫЙ 30-СЕКУНДНЫЙ ЛАЙВ-ЦИКЛ) ---
+    let crashState = null;
+    let crashPollTimer = null;
+    let crashSmoothTimer = null;
+    let crashLastRoundId = null;
+    let crashMyBetSubmittedRound = null;
     let crashCashoutMarkerMult = null;
 
     function drawCrashGraph(mult, crashed = false) {
@@ -6924,8 +6927,132 @@ html[data-winter="on"] .game-card:hover {
         }
     }
 
+    function updateCrashControls() {
+        const launchBtn = document.getElementById('crash-launch-btn');
+        const takeBtn = document.getElementById('crash-take-btn');
+        if (!launchBtn || !takeBtn) return;
+
+        if (!crashState) {
+            launchBtn.disabled = true;
+            takeBtn.disabled = true;
+            return;
+        }
+
+        const phase = crashState.phase;
+        const myBet = crashState.myBet;
+        const alreadyPlaced = Boolean(myBet) || (crashMyBetSubmittedRound === crashState.roundId);
+
+        if (phase === 'betting') {
+            launchBtn.textContent = alreadyPlaced ? 'Ставка принята' : 'Поставить на раунд';
+            launchBtn.disabled = alreadyPlaced;
+            takeBtn.disabled = true;
+        } else if (phase === 'flying') {
+            launchBtn.textContent = 'Раунд идёт';
+            launchBtn.disabled = true;
+            takeBtn.disabled = !(myBet && !myBet.cashedOut);
+        } else {
+            launchBtn.textContent = 'Ожидание...';
+            launchBtn.disabled = true;
+            takeBtn.disabled = true;
+        }
+    }
+
+    function renderCrashHistoryPills(hist) {
+        const box = document.getElementById('crash-history');
+        if (!box) return;
+        const items = Array.isArray(hist) ? hist.slice(0, 10) : [];
+        box.innerHTML = `<span style="font-size: 0.76rem; color: var(--text-muted);">История:</span>` +
+            items.map(h => {
+                const val = Number(h.crashPoint || h.crash_point || 1.0);
+                const cls = val >= 2 ? 'win' : 'lose';
+                return `<span class="pill ${cls}">${val.toFixed(2)}x</span>`;
+            }).join('');
+    }
+
+    function applyLiveCrashSnapshot(snap) {
+        if (!snap || typeof snap !== 'object') return;
+        const prevPhase = crashState ? crashState.phase : null;
+        const roundChanged = crashLastRoundId !== null && crashLastRoundId !== snap.roundId;
+
+        if (roundChanged || snap.phase === 'betting') {
+            crashCashoutMarkerMult = null;
+        }
+        if (roundChanged) {
+            crashMyBetSubmittedRound = null;
+        }
+
+        crashState = snap;
+        crashLastRoundId = snap.roundId;
+
+        const multEl = document.getElementById('crash-mult-val');
+        const statusEl = document.getElementById('crash-status');
+        const mult = Number(snap.multiplier || 1.0);
+
+        if (snap.phase === 'betting') {
+            if (multEl) {
+                multEl.className = 'crash-mult';
+                multEl.textContent = '1.00x';
+            }
+            if (statusEl) {
+                const rem = Math.max(0, Number(snap.bettingRemaining || 0));
+                statusEl.textContent = `Раунд #${snap.roundId} · Приём ставок: ${rem.toFixed(1)} сек.`;
+            }
+            drawCrashGraph(1.0, false);
+        } else if (snap.phase === 'flying') {
+            if (snap.myBet && snap.myBet.cashedOut && snap.myBet.cashoutMult) {
+                crashCashoutMarkerMult = Number(snap.myBet.cashoutMult);
+            }
+            if (multEl) {
+                multEl.className = crashCashoutMarkerMult ? 'crash-mult cashed' : 'crash-mult';
+                multEl.textContent = mult.toFixed(2) + 'x';
+            }
+            if (statusEl) {
+                statusEl.textContent = `Раунд #${snap.roundId} · Полёт ${mult.toFixed(2)}x — успейте забрать!`;
+            }
+            drawCrashGraph(mult, false);
+        } else if (snap.phase === 'crashed') {
+            const cp = Number(snap.crashPoint || mult);
+            if (multEl) {
+                multEl.className = 'crash-mult crashed';
+                multEl.textContent = cp.toFixed(2) + 'x';
+            }
+            if (statusEl) {
+                statusEl.textContent = `Раунд #${snap.roundId} · CRASH на ${cp.toFixed(2)}x! Новый цикл через пару секунд...`;
+            }
+            drawCrashGraph(cp, true);
+            if (prevPhase === 'flying' && snap.myBet && !snap.myBet.cashedOut) {
+                const stakeVal = Number(snap.myBet.bet || 0);
+                pushHist('crash-history', 'lose', `${cp.toFixed(2)}x`);
+                recordBetHistory('Royal Crash', stakeVal, `${cp.toFixed(2)}x`, -Math.abs(stakeVal));
+                playLoseSound();
+            }
+        }
+
+        renderCrashHistoryPills(snap.history);
+        updateCrashControls();
+    }
+
+    async function pollLiveCrashState() {
+        try {
+            const base = String(BACKEND_URL || '').replace(/\/+$/, '');
+            const playerId = encodeURIComponent(getCurrentPlayerIdentity());
+            const tok = getSessionToken();
+            const res = await fetch(`${base}/api/games/crash/state?playerId=${playerId}`, {
+                cache: 'no-store',
+                headers: tok ? { 'X-Session-Token': tok } : {}
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && data.ok && data.crash) {
+                applyLiveCrashSnapshot(data.crash);
+            }
+        } catch {}
+    }
+
     async function launchCrash() {
-        if (crashRunning || crashSettling) return;
+        if (!crashState || crashState.phase !== 'betting') return;
+        if (crashState.myBet || crashMyBetSubmittedRound === crashState.roundId) return;
+
         const stake = Math.floor(Number(bets.crash) || 0);
         if (stake <= 0) return;
         if (state.balance < stake) {
@@ -6939,101 +7066,81 @@ html[data-winter="on"] .game-card:hover {
         playTone(480, 0.04, 'triangle', 0.07);
 
         try {
-            const resp = await apiPost('/api/games/crash/launch', {
+            const resp = await apiPost('/api/games/crash/bet', {
                 playerId: getCurrentPlayerIdentity(),
                 bet: stake,
                 autoMult: autoVal
             });
-
+            crashMyBetSubmittedRound = crashState.roundId;
             rememberLastBet('crash', stake);
-            crashCashoutMarkerMult = null;
-            crashStake = stake;
-            crashTarget = Number(resp.plannedMax) || 1.25;
-            crashMult = 1.0;
-            crashRunning = true;
-            crashSettling = false;
-
-            const multEl = document.getElementById('crash-mult-val');
-            multEl.className = 'crash-mult';
-            multEl.textContent = '1.00x';
-            document.getElementById('crash-take-btn').disabled = false;
-            document.getElementById('crash-status').textContent = 'Ракета летит! Успейте забрать выигрыш';
-            drawCrashGraph(1.0, false);
-
-            const tickMs = 95;
-            crashTimer = setInterval(async () => {
-                if (!crashRunning) {
-                    clearInterval(crashTimer);
-                    return;
-                }
-                crashMult = Number((crashMult + 0.012 + crashMult * 0.005).toFixed(2));
-                multEl.textContent = crashMult.toFixed(2) + 'x';
-                drawCrashGraph(crashMult, false);
-
-                if (autoVal >= 1.05 && crashMult >= autoVal && crashMult < crashTarget) {
-                    await takeCrash(autoVal);
-                    return;
-                }
-
-                if (crashMult >= crashTarget) {
-                    clearInterval(crashTimer);
-                    crashRunning = false;
-                    crashSettling = true;
-                    document.getElementById('crash-take-btn').disabled = true;
-                    multEl.textContent = crashTarget.toFixed(2) + 'x';
-                    multEl.classList.add('crashed');
-                    drawCrashGraph(crashTarget, true);
-                    document.getElementById('crash-status').textContent = `CRASH на ${crashTarget.toFixed(2)}x! (-${crashStake} BSK)`;
-                    pushHist('crash-history', 'lose', `${crashTarget.toFixed(2)}x`);
-                    recordBetHistory('Royal Crash', crashStake, `${crashTarget.toFixed(2)}x`, -Math.abs(crashStake));
-                    playLoseSound();
-                    try {
-                        await apiPost('/api/games/crash/finish', {
-                            playerId: getCurrentPlayerIdentity(),
-                            won: false,
-                            mult: crashTarget
-                        });
-                    } catch {}
-                    crashSettling = false;
-                    launchBtn.disabled = false;
-                }
-            }, tickMs);
+            if (typeof resp.balance === 'number') {
+                state.balance = resp.balance;
+                saveUserState();
+                syncUI();
+            }
+            if (resp.crash) {
+                applyLiveCrashSnapshot(resp.crash);
+            }
+            document.getElementById('crash-status').textContent =
+                `Ставка ${stake} BSK принята на раунд #${crashState.roundId}! Ждём старт...`;
         } catch (err) {
-            document.getElementById('crash-status').textContent = err.message || 'Ошибка запуска';
-            launchBtn.disabled = false;
+            document.getElementById('crash-status').textContent = err.message || 'Ошибка приёма ставки';
+            updateCrashControls();
         }
     }
 
-    async function takeCrash(forcedMult = null) {
-        if (!crashRunning || crashSettling) return;
-        clearInterval(crashTimer);
-        crashRunning = false;
-        crashSettling = true;
-        document.getElementById('crash-take-btn').disabled = true;
-
-        const takeMult = forcedMult ? Number(forcedMult) : crashMult;
-        crashCashoutMarkerMult = takeMult;
-        const multEl = document.getElementById('crash-mult-val');
-        multEl.textContent = takeMult.toFixed(2) + 'x';
-        multEl.classList.add('cashed');
-        drawCrashGraph(takeMult, false);
+    async function takeCrash() {
+        if (!crashState || crashState.phase !== 'flying') return;
+        const takeBtn = document.getElementById('crash-take-btn');
+        takeBtn.disabled = true;
 
         try {
-            const resp = await apiPost('/api/games/crash/finish', {
-                playerId: getCurrentPlayerIdentity(),
-                won: true,
-                mult: takeMult
+            const resp = await apiPost('/api/games/crash/cashout', {
+                playerId: getCurrentPlayerIdentity()
             });
-            document.getElementById('crash-status').textContent = `Забрали +${resp.payout} BSK на ${resp.mult.toFixed(2)}x!`;
-            pushHist('crash-history', 'win', `${resp.mult.toFixed(2)}x`);
-            recordBetHistory('Royal Crash', crashStake, `${resp.mult.toFixed(2)}x`, resp.payout - crashStake);
+            const usedMult = Number(resp.mult || crashState.multiplier || 1.0);
+            const payout = Number(resp.payout || 0);
+            const stakeVal = Number((crashState.myBet && crashState.myBet.bet) || bets.crash || 0);
+
+            crashCashoutMarkerMult = usedMult;
+            if (typeof resp.balance === 'number') {
+                state.balance = resp.balance;
+                saveUserState();
+                syncUI();
+            }
+            if (resp.crash) {
+                applyLiveCrashSnapshot(resp.crash);
+            }
+            document.getElementById('crash-status').textContent = `Забрали +${payout} BSK на ${usedMult.toFixed(2)}x!`;
+            pushHist('crash-history', 'win', `${usedMult.toFixed(2)}x`);
+            recordBetHistory('Royal Crash', stakeVal, `${usedMult.toFixed(2)}x`, payout - stakeVal);
             playWinSound();
         } catch (err) {
             document.getElementById('crash-status').textContent = err.message || 'Ошибка фиксации выигрыша';
-        } finally {
-            crashSettling = false;
-            document.getElementById('crash-launch-btn').disabled = false;
+            updateCrashControls();
         }
+    }
+
+    if (!crashPollTimer) {
+        crashPollTimer = setInterval(pollLiveCrashState, 250);
+    }
+    if (!crashSmoothTimer) {
+        crashSmoothTimer = setInterval(() => {
+            if (!crashState) return;
+            if (crashState.phase === 'betting') {
+                crashState.bettingRemaining = Math.max(0, Number(crashState.bettingRemaining || 0) - 0.1);
+                const statusEl = document.getElementById('crash-status');
+                if (statusEl) {
+                    statusEl.textContent = `Раунд #${crashState.roundId} · Приём ставок: ${crashState.bettingRemaining.toFixed(1)} сек.`;
+                }
+            } else if (crashState.phase === 'flying') {
+                const nextM = Number((Number(crashState.multiplier || 1.0) + 0.015).toFixed(2));
+                crashState.multiplier = nextM;
+                const multEl = document.getElementById('crash-mult-val');
+                if (multEl) multEl.textContent = nextM.toFixed(2) + 'x';
+                drawCrashGraph(nextM, false);
+            }
+        }, 100);
     }
 
     // --- 5. ROYAL DICE ---
