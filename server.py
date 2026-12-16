@@ -638,20 +638,23 @@ def save_state(st: dict) -> None:
                 k: v for k, v in st["tokens"].items()
                 if isinstance(v, dict) and float(v.get("exp", 0)) > now_ts
             }
-        try:
-            if STATE_FILE.exists():
-                bak = STATE_FILE.with_name(f"{STATE_FILE.name}.bak")
-                bak.write_text(STATE_FILE.read_text(encoding="utf-8"), encoding="utf-8")
-        except Exception:
-            pass
         _write_json_atomic(STATE_FILE, st)
-        _sync_split_files(st)
         try:
+            serialized = json.dumps(st, ensure_ascii=False, indent=2)
             if LEGACY_STATE_FILE != STATE_FILE and LEGACY_STATE_FILE.exists():
                 LEGACY_STATE_FILE.write_text(serialized, encoding="utf-8")
         except Exception:
             pass
-        _backup_state_file()
+
+    def _bg_aux_sync() -> None:
+        try:
+            with _state_lock:
+                _sync_split_files(st)
+                _backup_state_file()
+        except Exception:
+            pass
+
+    threading.Thread(target=_bg_aux_sync, daemon=True).start()
 
 
 def allow_request(ip: str) -> bool:

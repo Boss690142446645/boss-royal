@@ -4404,7 +4404,7 @@ html[data-winter="on"] .game-card:hover {
             const postWithTimeout = async (ep, bodyObj) => {
                 const baseUrl = String(BACKEND_URL || window.location.origin || '').replace(/\/+$/, '');
                 const ctrl = new AbortController();
-                const tId = setTimeout(() => ctrl.abort(), 8000);
+                const tId = setTimeout(() => ctrl.abort(), 20000);
                 try {
                     const r = await fetch(`${baseUrl}${ep}`, {
                         method: 'POST',
@@ -4424,7 +4424,7 @@ html[data-winter="on"] .game-card:hover {
                 } catch (e) {
                     clearTimeout(tId);
                     if (e && e.name === 'AbortError') {
-                        throw new Error('Сервер отвечает слишком долго (таймаут 8 сек). Проверьте запуск server.py.');
+                        throw new Error('Сервер отвечает слишком долго (таймаут 20 сек). Проверьте запуск server.py.');
                     }
                     throw e;
                 }
@@ -5786,7 +5786,7 @@ html[data-winter="on"] .game-card:hover {
             } catch (netErr) {
                 clearTimeout(timerId);
                 if (netErr && netErr.name === 'AbortError') {
-                    throw new Error('Сервер отвечает слишком долго (таймаут 8 сек). Проверьте запуск server.py.');
+                    throw new Error('Сервер отвечает слишком долго (таймаут 20 сек). Проверьте запуск server.py.');
                 }
                 throw netErr;
             }
