@@ -4359,7 +4359,13 @@ html[data-winter="on"] .game-card:hover {
         const pass = document.getElementById('auth-pass').value;
         const nick = document.getElementById('auth-nick').value.trim();
         const msgEl = document.getElementById('auth-msg');
-        msgEl.textContent = '';
+        const gateMsgEl = document.getElementById('gate-auth-msg');
+        const submitBtn = document.getElementById('auth-submit-btn') || document.querySelector('#br-auth-gate button[type="submit"], #br-auth-gate .btn-gold');
+        const setAuthStatus = (txt) => {
+            if (msgEl) msgEl.textContent = txt || '';
+            if (gateMsgEl) gateMsgEl.textContent = txt || '';
+        };
+        setAuthStatus('');
 
         if (!email || !email.includes('@')) {
             msgEl.textContent = 'Введите корректный Email.';
@@ -4374,6 +4380,12 @@ html[data-winter="on"] .game-card:hover {
             return;
         }
 
+        const origBtnText = submitBtn ? submitBtn.textContent : '';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Входим...';
+        }
+        setAuthStatus('Подключаемся к серверу...');
         try {
             const isRegister = authMode === 'register';
             const primaryEndpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
@@ -4540,9 +4552,12 @@ html[data-winter="on"] .game-card:hover {
             updateAuthGateVisibility();
         } catch (err) {
             const errMsg = (err && err.message) ? err.message : 'Ошибка авторизации';
-            if (msgEl) msgEl.textContent = errMsg;
-            const gateMsgEl = document.getElementById('gate-auth-msg');
-            if (gateMsgEl) gateMsgEl.textContent = errMsg;
+            setAuthStatus(errMsg);
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                if (origBtnText) submitBtn.textContent = origBtnText;
+            }
         }
     }
 
